@@ -4,7 +4,36 @@ from backend.destinations import CORE,TRACKS,destinations
 STAGES=['材料准备','材料审核','已递交','已录取','签证办理','已完成']
 FIELDS='rid country school major term materials backgrounds fees currency source until version title'.split()
 
-def snap(x):return {k:x[k] for k in FIELDS}
+def save_picture(value):
+    from PIL import Image,ImageOps
+    content=decode(value)
+    require(len(content)<=3*1024*1024,'院校图片不能超过 3 MB')
+    try:
+        with Image.open(io.BytesIO(content),formats=['JPEG','PNG','WEBP']) as pic:
+            require(0<pic.width*pic.height<=12000000 and not getattr(pic,'is_animated',False),'请上传不超过 1200 万像素的静态图片')
+            pic.thumbnail((1120,740))
+            clean=ImageOps.exif_transpose(pic).convert('RGB')
+            clean.info.clear()
+            out=io.BytesIO()
+            clean.save(out,format='JPEG',quality=84)
+    except (Image.DecompressionBombError,OSError,ValueError,SyntaxError):
+        raise HTTPException(422,'图片损坏或格式不支持，请使用 JPG、PNG 或 WebP')
+    key='school/'+uid()+'.jpg'
+    savefile(key,out.getvalue())
+    return key
+
+
+def picture(c,rid,r):
+    x=fetch(c,12,rid=rid)
+    require(x and x.get('series') and x.get('picture') and
+            (r in LEADS or x['state']=='上架' and x['until']>=day()),'图片不可用',404)
+    return getfile(x['picture'])
+
+
+def snap(x):
+    payload={k:x[k] for k in FIELDS}
+    if x.get('picture'):payload['photo']='/school-image/'+x['rid']
+    return payload
 def current(c,rid):
     p=must(c,12,rid,['上架'])
     require(p.get('series') and p['until']>=day(),'项目已失效',409)
@@ -13,7 +42,7 @@ def current(c,rid):
 def catalogue(c,u,r):
     records=[x for x in rows(c,12,limit=None) if x.get('series')]
     return dict(countries=list(CORE)+list(TRACKS),offers=[snap(x) for x in records if x['state']=='上架' and x['until']>=day()],
-                records=records if r in LEADS else [])
+                records=[{**{k:v for k,v in x.items() if k!='picture'},**snap(x)} for x in records] if r in LEADS else [])
 
 def terms(d,k):
     values=list(dict.fromkeys(s.strip() for s in re.split('[,，、；;\n]',field(d,k,500)) if s.strip()))
@@ -23,6 +52,13 @@ def terms(d,k):
 def offer(c,u,r,op,d):
     if op=='offer_create':
         allowed(r,LEADS)
+        prior=None
+        if d.get('original'):
+            prior=current(c,field(d,'original',48))
+            require(d.get('picture'),'请选择院校图片')
+            d={**prior,'picture':d['picture'],'materials':'，'.join(prior['materials']),
+               'backgrounds':'，'.join(prior['backgrounds']),
+               'fees':'\n'.join(f['item']+'：'+f['amount'] for f in prior['fees'])}
         country=field(d,'country',16);school=field(d,'school',40);major=field(d,'major',40);term=field(d,'term',20)
         require(country in {*CORE,*TRACKS},'未知国家')
         currency=field(d,'currency',3);until=when(d,'until')
@@ -40,11 +76,13 @@ def offer(c,u,r,op,d):
         control=fetch(c,4,ref=series,lock=True)
         version=control['latest']+1 if control else 1
         if control:
+            if prior:require(control.get('active')==prior['rid'],'原版本已更新，请刷新',409)
             require(not control.get('pending'),'同一项目尚有待审版本',409)
             change(c,4,control,d=dict(latest=version,pending=True))
         else:put(c,4,u,'版本',dict(latest=1,pending=True),series)
         data=dict(country=country,school=school,major=major,term=term,series=series,version=version,group='国际教育',special=major,
                   title=country+' · '+school+' · '+major+' · '+term,detail='、'.join(backgrounds),backgrounds=backgrounds,materials=materials,fees=fees,currency=currency,source=source,until=until)
+        if d.get('picture'):data['picture']=save_picture(field(d,'picture',4194304))
         return dict(id=put(c,12,u,'待复核',data,series+':'+str(version)))
     allowed(r,BOSS)
     x=must(c,12,d.get('id'),['待复核','上架'])
@@ -105,8 +143,8 @@ def applications(c,u,r):
 
 def application(c,u,r,op,d):
     allowed(r,CARE|{'student'})
+    if op in ('apply_start','apply_upload','apply_share','apply_revoke'):allowed(r,{'student'})
     if op=='apply_start':
-        allowed(r,{'student'})
         p=current(c,d.get('id'))
         require(not fetch(c,40,ref=u+':'+p['rid']),'已经申请过此版本',409)
         key=put(c,40,u,STAGES[0],dict(title=p['title'],offer=p,files=[],history=[]),u+':'+p['rid'])

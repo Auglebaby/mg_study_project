@@ -32,6 +32,24 @@ def sweep(c,clock):
         JSON_UNQUOTE(JSON_EXTRACT(data,'$.last'))<=%s ORDER BY updated""",((clock-WINDOW).isoformat(),))
     return sum(send(c,profile(c,x['owner'],True),clock) for x in c.fetchall())
 
+def overview(c,r,u):
+    """Teacher-facing care overview: only linked students, no raw chat text."""
+    allowed(r,BOSS|{'care'})
+    clock=now();profiles={x['owner']:x for x in rows(c,10,limit=None) if x['state']!='已归档'}
+    items=[]
+    for x in rows(c,2,state='启用',limit=None):
+        if x.get('role')!='student' or (r not in BOSS and x.get('teacher','care')!=u):continue
+        who=x['owner'];p=profiles.get(who,{});last=p.get('last');days=None
+        if last:
+            days=max(0,(clock-dt.datetime.fromisoformat(last)).days)
+        mood=rows(c,19,who,limit=1)
+        m=mood[0] if mood else {}
+        items.append(dict(student=who,title=x.get('title',''),teacher=x.get('teacher',''),
+                          last=last or '',days=days,enabled=p.get('enabled',True),sent=p.get('sent',False),
+                          overdue=bool(due(dt.datetime.fromisoformat(last),clock,p.get('sent',False),p.get('enabled',True)) if last else False),
+                          mood=m.get('tag',''),score=m.get('score'),moodAt=str(m.get('created',''))[:16]))
+    return items
+
 def manage(c,u,r,op,d):
     allowed(r,{'student'})
     x=profile(c,u,True)

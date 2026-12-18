@@ -1,0 +1,101 @@
+/* The route and the typography enter once. Filtering only replaces the catalog. */
+.cover-copy{width:100%}
+body:not(.desk) .hero{padding:5% 6%;min-height:clamp(485px,39vw,650px)}
+.hero h1 span{position:relative;color:#ffdb97}
+.hero h1 svg{position:absolute;width:104%;height:auto;bottom:-.24em;left:-2%}
+.hero h1{margin:20px 0 .46em}
+.hero p{margin-bottom:26px}
+.skyline{position:absolute;top:9%;left:48%;width:23%;color:#ffe1a9;pointer-events:none;filter:drop-shadow(0 1px 3px #37220375)}
+.campus-facts{display:flex;margin:clamp(40px,4vw,74px) 0 0;padding:0;gap:24px}
+.campus-facts div{display:flex;flex-direction:row-reverse;align-items:center;gap:10px}
+.campus-facts div+div{border-left:1px solid #ffffff52;padding-left:24px}
+.campus-facts dt{font-size:13px;letter-spacing:.07em;color:#fff9e9}
+.campus-facts dd{font:normal 30px/1 Georgia,serif;margin:0;color:#ffdf9f}
+.sales-kpis{display:grid;position:relative;isolation:isolate;overflow:hidden;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:3%;background:linear-gradient(111deg,#0b342c,#154d40 70%,#0e4339);color:#fffdf3;padding:32px 4%;border-radius:12px;margin:22px 0}
+.sales-kpis:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse at 5% 155%,transparent 0 14px,#e1c58e19 15px,transparent 16px);mask-image:linear-gradient(10deg,#000,transparent 54%)}
+.sales-kpis .brief small,.breakdown small{display:block;background:none;padding:0;font-weight:400;font-size:13px;line-height:1.6;color:#e7c78e;letter-spacing:.04em}
+.sales-kpis .brief h2{font:500 17px/1.5 "Microsoft YaHei UI",sans-serif;margin:22px 0 2px}
+.brief b{font:normal clamp(48px,5vw,82px)/1.09 Georgia,serif;letter-spacing:-.04em}
+.sales-kpis .brief p{font-size:13px;color:#bbd9ce;margin-top:12px}
+.hue-0{--hue:#f6cd86}.hue-1{--hue:#72d7ba}.hue-2{--hue:#e79b86}
+.conversion{display:grid;place-items:center;width:min(100%,221px);justify-self:center}
+.conversion svg,.conversion>span{grid-area:1/1}
+.conversion svg{display:block;width:100%;transform:rotate(-90deg)}
+.arc{stroke:var(--hue)}
+.conversion span{text-align:center;color:#d3e5db;font-size:13px}
+.conversion strong{display:block;font:400 clamp(24px,2.6vw,44px)/1.25 Georgia;color:#fff4db}
+.sales-kpis ul{margin:0;padding:0;list-style:none;min-width:0}
+.sales-kpis li{display:flex;gap:10px;align-items:center;padding:14px 0;font-size:14px;white-space:nowrap}
+.sales-kpis li+li{border-top:1px solid #ffffff36}
+.sales-kpis li i{width:9px;height:9px;border-radius:50%;background:var(--hue);flex:none}
+.sales-kpis li b{margin-left:auto;font:normal 23px Georgia;font-variant-numeric:tabular-nums}
+.sales-kpis li span{min-width:4em;text-align:right;color:#d2e6dc;font-variant-numeric:tabular-nums}
+.report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:0 0 22px}
+.breakdown{padding:22px 26px;border:1px solid #dbe3db;background:#fffefa;border-radius:10px;break-inside:avoid}
+.breakdown h3{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.breakdown small{color:#627366;font-weight:400;font-size:12px}
+.measure{display:grid;grid-template-columns:minmax(5.4em,28%) 1fr minmax(2.5em,auto);align-items:center;gap:12px;font-size:14px;overflow-wrap:anywhere;padding:5px 0}
+.measure b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.measure svg{display:block;width:100%;height:9px;border-radius:2px}
+.fill{fill:#24755f}
+.breakdown:nth-child(even) .fill{fill:#c08b47}
+.breakdown:last-child:nth-child(odd){grid-column:1/-1}
+body[data-page=reports] form[data-op=report]{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+body[data-page=reports] form[data-op=report] label{flex:1 1 152px;min-width:0}
+body[data-page=reports] form[data-op=report] .actions{margin:0}
+@media(max-width:940px){
+ .sales-kpis{grid-template-columns:1fr 1fr;gap:18px}
+ .sales-kpis ul{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr)}
+ .sales-kpis li,.sales-kpis li+li{border-top:1px solid #ffffff36;flex-direction:column;gap:3px;padding:12px 0 0}
+ .sales-kpis li b{margin:0}
+ .sales-kpis li span{text-align:center}
+ .conversion{max-width:185px}
+ .breakdown{padding:18px}
+}
+@media(max-width:760px){
+ body:not(.desk) .hero{margin-inline:-4vw;padding:9% 7% 7%;min-height:clamp(465px,70svh,610px)}
+ .hero:after{background:linear-gradient(0deg,#06281ff5,#07281fc9 36%,transparent 82%)}
+ .hero h1{margin:12px 0 .55em}
+ .hero p{margin-bottom:18px;max-width:22em}
+ .cover-copy p span{display:block}
+ .skyline{width:42%;top:7%;left:6%}
+ .campus-facts{gap:0;margin:26px 0 0;justify-content:space-between;max-width:350px}
+ .campus-facts div{flex-direction:column-reverse;gap:6px;align-items:start;flex:1}
+ .campus-facts div+div{padding-left:6%}
+ .campus-facts dt{font-size:12px;letter-spacing:0}
+ .campus-facts dd{font-size:23px}
+ .report-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .sales-kpis{grid-template-columns:minmax(0,1fr) 46%;padding:20px 14px;column-gap:6px}
+ .sales-kpis .brief small{font-size:11px;line-height:1.7;letter-spacing:0}
+ .sales-kpis .brief h2{font-size:14px;margin-top:9px}
+ .brief b{font-size:clamp(30px,10vw,48px)}
+ .sales-kpis .brief p{font-size:12px;margin-top:6px}
+ .conversion strong{font-size:clamp(18px,5.3vw,27px)}
+ .sales-kpis li{font-size:12px}
+ .sales-kpis li b{font-size:19px}
+ .measure{font-size:13px;gap:8px}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ .hero:before{animation:approach 3.2s cubic-bezier(.17,.67,.24,1) both}
+ .cover-copy>*{animation:arrive .62s cubic-bezier(.18,.76,.23,1) backwards}
+ .cover-copy h1{animation-delay:.06s}
+ .cover-copy p{animation-delay:.14s}
+ .cover-copy .actions{animation-delay:.2s}
+ .campus-facts{animation-delay:.28s}
+ .flight,.hero h1 path{stroke-dasharray:1;animation:sketch .78s .36s ease-out backwards}
+ .flight{animation-delay:.55s}
+ .plane{animation:depart .38s 1.11s ease-out backwards}
+ .conversion g{transform-origin:90px 90px;animation:turn .6s cubic-bezier(.2,.7,.28,1) backwards}
+ .measure .fill{transform-origin:left;animation:grow .52s .07s cubic-bezier(.17,.7,.24,1) backwards}
+}
+@keyframes approach{from{transform:scale(1.048)}}
+@keyframes arrive{from{opacity:0;transform:translateY(13px)}}
+@keyframes sketch{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes depart{from{opacity:0;transform:translate(-34px,8px)}}
+@keyframes turn{from{transform:rotate(-30deg);opacity:.35}}
+@keyframes grow{from{transform:scaleX(0)}}
+@media print{
+ .sales-kpis{print-color-adjust:exact;break-inside:avoid}
+ .report-grid{display:block}
+ .breakdown{margin-bottom:12px}
+}

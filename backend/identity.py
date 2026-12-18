@@ -26,13 +26,35 @@ def second(c,x,d):
         step=verify_code(c,x,secret,d.get('otp'))
         change(c,2,x,d={'lastStep':step})
 
-def validate(c,u,sid):
-    if u.startswith('visitor-'):return 'guest'
-    x=fetch(c,2,ref=u)
-    if not x or x['state']!='启用' or str(x.get('epoch',0))!=cache.get('epoch:'+sid):
+def password_matches(x,password):
+    from backend.server import pwdhash
+    if x.get('hash'):
+        return secrets.compare_digest(x['hash'],pwdhash(password,x['salt']))
+    if x['owner'] not in ROLES:return False
+    bootstrap=env(x['owner'].upper()+'_PASS')
+    return bool(bootstrap) and secrets.compare_digest(bootstrap.encode(),password.encode())
+
+
+def session_version(x):
+    # Business grants also use epoch. Password changes only invalidate login sessions.
+    base=str(x.get('epoch',0))
+    return base+':'+str(x['passwordVersion']) if x.get('passwordVersion') else base
+
+
+def sms_owner(x):
+    return digest(x['rid']+':'+session_version(x))
+
+
+def check_session(x,sid):
+    if not x or x['state']!='启用' or session_version(x)!=cache.get('epoch:'+sid):
         cache.delete('auth:'+sid,'ctx:'+sid,'epoch:'+sid)
         raise HTTPException(401,'账号或权限已变化，请重新登录')
     return x['role']
+
+def validate(c,u,sid):
+    if u.startswith('visitor-'):return 'guest'
+    x=fetch(c,2,ref=u)
+    return check_session(x,sid)
 
 def live(c,u):
     me=fetch(c,2,ref=u)
@@ -49,7 +71,7 @@ def security(c,u,r):
                 grant['progress']={k:order[k] for k in ('title','state','next','group')}
                 audit(c,u,'项目进度查阅',grant['value'])
     if r in BOSS:
-        result.update(users=[dict(name=x['owner'],role=x['role'],team=x['team'],state=x['state']) for x in rows(c,2,limit=None)],
+        result.update(users=[dict(name=x['owner'],role=x['role'],team=x['team'],state=x['state']) for x in rows(c,2,limit=None) if x['state'] in ('启用','停用')],
             pending=rows(c,33,state='待审批'),issued=[x for x in rows(c,34,state='有效',limit=None) if x.get('scope') in ('部门','项目') and x['until']>=day()],
             audit=[dict(actor=x['owner'],action=x.get('action'),target=x.get('target'),time=x['created']) for x in rows(c,35,limit=100) if x['state'] not in ('受理',)][:25])
     return result
@@ -62,9 +84,8 @@ def identity(c,u,r,op,d,sid):
         slow('factor:'+sid)
         key='pending:'+sid
         if op=='mfa_begin':
-            from backend.server import pwdhash
             pw=field(d,'password',120)
-            ok=secrets.compare_digest(me['hash'],pwdhash(pw,me['salt'])) if me.get('hash') else secrets.compare_digest(env(u.upper()+'_PASS').encode(),pw.encode())
+            ok=pw==d['password'] and password_matches(me,pw)
             require(ok,'当前密码不正确',401)
             secret=base64.b32encode(secrets.token_bytes(20)).decode()
             cache.setex(key,300,seal(secret))

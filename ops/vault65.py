@@ -81,7 +81,7 @@ def main():
     if not args.key or not args.file:parser.error('supply a separate key file and archive')
     key=args.key.read_bytes().strip()
     if args.action=='pack':
-        cmd=['docker','compose','--env-file',str(cfg),'--project-name','mxedu_v65_private','-f','ops/compose.yaml','exec','-T','database','sh','-ec','export MYSQL_PWD="$MYSQL_PASSWORD"; '+DUMP]
+        cmd=['docker','compose','--env-file',str(cfg),'--project-name','mxedu_v65_private','-f','deploy/compose.yaml','exec','-T','database','sh','-ec','export MYSQL_PWD="$MYSQL_PASSWORD"; '+DUMP]
         data=subprocess.run(cmd,check=True,stdout=subprocess.PIPE).stdout
         encrypted=archive(data,key)
         with args.file.open('xb') as f:f.write(encrypted)

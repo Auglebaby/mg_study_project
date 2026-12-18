@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b1c2e"/><stop offset="0.5" stop-color="#47304f"/><stop offset="1" stop-color="#6a4a6e"/></linearGradient>
+    <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7e9cf"/><stop offset="1" stop-color="#cfa96a"/></linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#g)"/>
+  <circle cx="270" cy="34" r="30" fill="#ffe8b0" opacity="0.2"/>
+  <path d="M0 160 L50 142 L100 152 L160 132 L220 150 L280 138 L320 150 L320 200 L0 200Z" fill="#201523" opacity="0.7"/>
+  <g transform="translate(118 48)">
+    <rect x="18" y="30" width="84" height="70" fill="none" stroke="#f2e3c6" stroke-width="3"/>
+    <rect x="0" y="22" width="120" height="12" fill="url(#t)"/>
+    <path d="M0 14 L60 -6 L120 14Z" fill="#f2e3c6"/>
+    <circle cx="60" cy="64" r="18" fill="none" stroke="#e2c38a" stroke-width="3"/>
+    <path d="M60 46 L60 82 M42 64 L78 64" stroke="#e2c38a" stroke-width="2"/>
+    <path d="M40 100 L40 124 L58 114 L58 100Z M62 100 L62 114 L80 124 L80 100Z" fill="#e2c38a"/>
+  </g>
+  <text x="20" y="40" fill="#fbf3e6" font-size="22" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">英国 · 创新课堂</text>
+  <text x="20" y="62" fill="#e4d4e8" font-size="11" font-family="Segoe UI, Microsoft YaHei, sans-serif">数字与创新 · 名校路径 · 研究思维</text>
+</svg>

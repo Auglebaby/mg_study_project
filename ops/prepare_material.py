@@ -18,7 +18,7 @@ def generate(folder):
             if '新人' in p.name:continue
             body=extract('docx',p.read_bytes())[0][1]
             if p.stem=='企业信息':
-                add('机构背景与发展历程','广东省教育服务有限公司简称粤教服务，创办于1981年。主营国际教育、智慧教育、素质教育和实体教育。具体校区与案例请以授权发布信息为准。','公共',p.name)
+                add('机构背景与发展历程',sanitize(body)[:350],'公共',p.name)
                 continue
             lines=sanitize(body)
             group='公共'
@@ -47,5 +47,7 @@ def generate(folder):
         short=sanitize(answer)
         if short and len(short)>=.55*len(answer):add(question,short[:550],'公共','企业 FAQ')
     print('资料',len(material),'FAQ',sum(x['source']=='企业 FAQ' for x in material))
-    Path('database/demo_material.json').write_text(json.dumps(material,ensure_ascii=False,indent=1),'utf8')
+    output=Path(__file__).resolve().parents[1]/'local'/'private'/'material-draft.json'
+    output.parent.mkdir(parents=True,exist_ok=True)
+    with output.open('x',encoding='utf8') as out:json.dump(material,out,ensure_ascii=False,indent=1)
 if __name__=='__main__':generate(sys.argv[1])

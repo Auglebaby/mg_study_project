@@ -9,10 +9,13 @@ from backend.release_gate import require_ready
 WEB=env('ENV') in ('preproduction','production')
 COOKIE='__Host-mx' if WEB else 'mx'
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import FileResponse,JSONResponse
+from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 import time
+import logging
+from backend import activity_log
+logging.getLogger("pypdf").setLevel(logging.ERROR)
 @asynccontextmanager
 async def life(app):
     import asyncio
@@ -31,10 +34,11 @@ async def life(app):
             if fetch(c,35,ref='sample-v1') or fetch(c,35,ref='world-v1'):raise RuntimeError('禁止演示库')
     gateway=None
     if LOCAL_DEMO:
-        from backend.gateway import start
+        from demo.gateway.server import start
         gateway,services=start(MODEL_NAMES)
         LOCAL_ENDPOINTS.update(services)
-        from backend.demo import seed_samples
+        LOCAL_ENDPOINTS['LLM']='http://127.0.0.1:'+str(gateway.server_port)+'/LLM'
+        from demo.__main__ import seed_samples
         seed_samples()
     async def scheduler():
         while True:
@@ -46,21 +50,71 @@ async def life(app):
                 from backend.materials import refresh_job
                 await asyncio.to_thread(refresh_job)
             except Exception as exc:print('maintenance:',type(exc).__name__)
-            await asyncio.sleep(3600)
+            from backend.maintenance import due_reminders
+            for _ in range(120):
+                try:await asyncio.to_thread(due_reminders)
+                except Exception as exc:print('reminders:',type(exc).__name__)
+                await asyncio.sleep(30)
+    activity_log.start()
     scheduled=asyncio.create_task(scheduler())
     sender=asyncio.create_task(dispatch.worker())
     try:yield
     finally:
+        if LOCAL_DEMO:
+            from demo.iphone import shutdown
+            shutdown()
         scheduled.cancel();sender.cancel()
         await asyncio.gather(scheduled,sender,return_exceptions=True)
+        await asyncio.to_thread(activity_log.stop)
         drain_pool()
         if gateway:
             gateway.shutdown()
             gateway.server_close()
             LOCAL_ENDPOINTS.clear()
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None,lifespan=life)
-@app.middleware('http')
-async def headers(request:Request,call_next):
+class RequestBoundary:
+    """Apply request policy before dispatch and persist the outcome before sending headers."""
+    def __init__(self,app):
+        self.app=app
+
+    async def __call__(self,scope,receive,send):
+        if scope['type']!='http':
+            return await self.app(scope,receive,send)
+        import asyncio
+        request=Request(scope,receive=receive)
+        started=time.perf_counter()
+        sent=False
+        async def publish(message):
+            nonlocal sent
+            if message['type']=='http.response.start':
+                sent=True
+                status=message['status']
+                from starlette.datastructures import MutableHeaders
+                headers=MutableHeaders(scope=message)
+                security_headers(request,headers,status)
+                if activity_log.errors:headers['X-Audit-Status']='degraded'
+                if status>=500 or time.perf_counter()-started>3:
+                    try:await asyncio.to_thread(cache.setex,'error65' if status>=500 else 'slow65',300,'1')
+                    except Exception:pass
+                if status>=400 or not (scope['path'].startswith('/assets/') or scope['path']=='/api/ui_events'):
+                    await asyncio.to_thread(activity_log.http,request,started,status)
+            await send(message)
+        try:
+            refusal=await preflight(request)
+            if refusal is not None:
+                return await refusal(scope,receive,publish)
+            await self.app(scope,receive,publish)
+        except Exception as exc:
+            if sent:raise
+            print('request error:',type(exc).__name__,flush=True)
+            await JSONResponse({'detail':'服务暂时不可用，请检查本机依赖或连接设置'},503)(scope,receive,publish)
+
+app.add_middleware(RequestBoundary)
+
+async def preflight(request):
+    size=request.headers.get('content-length','')
+    if request.method=='POST' and request.url.path=='/api/ui_events' and (not size.isdecimal() or len(size)>4 or int(size)>4096):
+        return JSONResponse({'detail':'事件包过大'},413)
     if WEB:
         origin=env('PUBLIC_ORIGIN')
         if request.url.scheme!='https' or 'https://'+request.headers.get('host','')!=origin:
@@ -73,45 +127,60 @@ async def headers(request:Request,call_next):
             from starlette.concurrency import run_in_threadpool
             addr=request.client.host if request.client else 'local'
             kind=request.url.path.split('/')[-1]
-            category=kind if kind in ('login','intake','chat','speak','voice','prospect') else 'other'
+            category=kind if kind in ('register','sms_send','login','intake','chat','speak','voice','prospect') else 'other'
             try:
                 key='web:'+digest(addr)+':'+category+':'+str(int(time.time())//60)
                 count=await run_in_threadpool(cache.incr,key)
                 if count==1:await run_in_threadpool(cache.expire,key,90)
             except Exception:return JSONResponse({'detail':'会话服务未就绪'},503)
-            if count>{'login':20,'intake':40,'voice':30,'speak':30,'prospect':30,'chat':90}.get(category,900):
+            if count>{'login':20,'sms_send':6,'register':15,'intake':40,'voice':30,'speak':30,'prospect':30,'chat':90}.get(category,900):
                 return JSONResponse({'detail':'请稍后再试'},429,headers={'Retry-After':'60'})
     elif request.url.hostname not in ('127.0.0.1','localhost'):return JSONResponse({'detail':'仅限本机'},403)
     if request.method!='GET':
         if request.headers.get('x-mx')!='1' or request.headers.get('origin',str(request.base_url).rstrip('/'))!=str(request.base_url).rstrip('/'):return JSONResponse({'detail':'请求来源无效'},403)
-        if not request.headers.get('content-length','').isdigit() or int(request.headers['content-length'])>8500000:return JSONResponse({'detail':'请使用 6 MB 以内的文件'},413)
-    started=time.monotonic()
-    try:res=await call_next(request)
-    except Exception as e:
-        print('request error:',type(e).__name__,flush=True)
-        res=JSONResponse({'detail':'服务暂时不可用，请检查本机依赖或连接设置'},503)
-    if res.status_code>=500 or time.monotonic()-started>3:
-        import asyncio
-        try:await asyncio.to_thread(cache.setex,'error65' if res.status_code>=500 else 'slow65',300,'1')
-        except Exception:pass
-    if request.url.path.startswith('/assets/') and res.status_code==200:
-        if request.headers.get('if-none-match') and request.headers.get('if-none-match')==res.headers.get('etag'):
-            res=Response(status_code=304,headers={'ETag':res.headers['etag']})
-        res.headers['Cache-Control']='private, max-age=0, must-revalidate'
-    else:res.headers['Cache-Control']='no-store'
+        if len(size)>12 or not size.isdecimal() or int(size)>8500000:return JSONResponse({'detail':'请使用 6 MB 以内的文件'},413)
+
+def security_headers(request,headers,status):
+    if request.scope['path'].startswith('/assets/') and status in (200,304):
+        headers['Cache-Control']='public, max-age=86400' if request.url.path in ('/assets/hero.png','/assets/programs.png') else 'private, max-age=0, must-revalidate'
+    else:headers['Cache-Control']='no-store'
     if WEB:
-        res.headers['Strict-Transport-Security']='max-age=31536000'
-        res.headers['Permissions-Policy']='camera=(), geolocation=(), microphone=(self)'
-    res.headers['X-Content-Type-Options']='nosniff'
-    res.headers['Referrer-Policy']='no-referrer'
-    res.headers['Content-Security-Policy']="default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; media-src 'self' blob:; img-src 'self' data:"
-    return res
+        headers['Strict-Transport-Security']='max-age=31536000'
+        headers['Permissions-Policy']='camera=(), geolocation=(self), microphone=(self)'
+    headers['X-Content-Type-Options']='nosniff'
+    headers['Referrer-Policy']='no-referrer'
+    headers['Content-Security-Policy']="default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; media-src 'self' blob:; img-src 'self' data:"
+# One read per process for the public application shell. No session data is cached.
+from functools import lru_cache
+import gzip
+
+STATIC={'workbench.js','workbench.css','folio.js','folio.css','account.js','account.css','favicon.png','apple-touch-icon.png','hero.png','programs.png','audit.js','studio.css','extension.js','adaptive.css','app.js','visit.js','style.css','workspace.css','enhance.js','enhance.css','echarts.min.js','promo-de.svg','promo-sg.svg','promo-uk.svg','promo-us.svg','event-open.svg','event-lecture.svg','event-lab.svg'}
+
+@lru_cache(maxsize=24)
+def asset_data(filename,compressed):
+    payload=(ROOT/'web'/filename).read_bytes()
+    if compressed:payload=gzip.compress(payload,compresslevel=6,mtime=0)
+    return payload,'"'+digest(payload)+'"'
+
 @app.get('/')
-def home():return FileResponse(ROOT/'web/index.html')
+async def home():
+    return Response(asset_data('index.html',False)[0],media_type='text/html')
+
+@app.get('/favicon.ico')
+async def icon():
+    return Response(asset_data('favicon.png',False)[0],media_type='image/png')
+
 @app.get('/assets/{filename}')
-def asset(filename:str):
-    require(filename in ['hero.png','programs.png','extension.js','adaptive.css','app.js','visit.js','style.css','workspace.css'],'资源不存在',404)
-    return FileResponse(ROOT/'web'/filename)
+async def asset(filename:str,request:Request):
+    require(filename in STATIC,'资源不存在',404)
+    ext=filename.rsplit('.',1)[1]
+    gzip_ok=any(s.strip()=='gzip' for s in request.headers.get('accept-encoding','').split(','))
+    compressed=ext not in ('png','jpg','jpeg','webp') and gzip_ok
+    data,etag=asset_data(filename,compressed)
+    headers={'ETag':etag,'Vary':'Accept-Encoding'}
+    if request.headers.get('if-none-match')==etag:return Response(status_code=304,headers=headers)
+    if compressed:headers['Content-Encoding']='gzip'
+    return Response(data,headers=headers,media_type={'js':'text/javascript','css':'text/css','png':'image/png','svg':'image/svg+xml','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp'}[ext])
 def new_session(response,u,epoch=0):
     token=secrets.token_urlsafe(36);key=digest(token)
     cache.setex('epoch:'+key,28800,str(epoch))
@@ -123,18 +192,21 @@ def session(request,response):
     if not u:
         require(request.method=='GET' or request.url.path=='/api/login','会话已过期，请刷新',401)
         u='visitor-'+uid();sid=new_session(response,u)
+    request.state.actor=u
     return u,sid
 def pwdhash(password,salt):
     return Scrypt(salt=salt.encode(),length=32,n=2**15,r=8,p=1).derive(password.encode()).hex()
 def public(x):
-    return {k:v for k,v in x.items() if k not in ('raw','object','note','phone','hash','salt','userpass','checksum','subject','factor','epoch','lastStep')}
+    return {k:v for k,v in x.items() if k not in ('raw','object','note','phone','email','hash','salt','userpass','checksum','subject','factor','epoch','lastStep')}
 def settings(c,u,r,op,d):
     allowed(r,{'admin'})
     if op=='account':
         name=field(d,'name',28);role=field(d,'role')
         require(re.fullmatch('[a-z][a-z0-9_]{2,27}',name) and role in ROLES and role!='guest' and name not in ROLES,'请核对新账号和角色')
-        require(not WEB or role!='admin','线上环境只允许独立配置的管理员',403)
-        password=field(d,'password',100);require(len(password)>=12,'密码至少 12 位')
+        require(role!='admin','管理员由独立配置维护',403)
+        password=field(d,'password',100)
+        from backend.accounts import valid_password
+        require(password==d['password'] and valid_password(password),'密码须为 8–100 位，且同时包含字母和数字，首尾无空格')
         teacher=(d.get('teacher') or 'care') if role=='student' else ''
         if WEB and role=='student':require(teacher!='care','请指定实名辅导老师')
         if role=='student':require(isinstance(teacher,str) and persona(c,teacher)=='care','请选择有效的辅导老师')
@@ -186,7 +258,7 @@ def settings(c,u,r,op,d):
         except Exception:done=False
         change(c,36,x,'已投递' if done else '待重试',{'attempts':x.get('attempts',0)+1})
         return {'message':'对方已确认接收' if done else '未获回执，保留重试'}
-def assessment_page(c,u,r,page,batch):
+def assessment_page(c,u,r,page,batch,size=20):
     if r=='guest':
         require(not batch,'访客没有已保存的批次',403)
         return [],False
@@ -203,11 +275,16 @@ def assessment_page(c,u,r,page,batch):
         params.append(batch)
     fields="rid,owner,state,created,updated,revision,JSON_REMOVE(data,'$.raw','$.subject') AS data"
     order="CAST(JSON_EXTRACT(data,'$.number') AS UNSIGNED),rid" if batch else "created DESC,rid DESC"
-    params.append((page-1)*20)
-    c.execute(f"SELECT {fields} FROM {tbl(74)} WHERE {' AND '.join(where)} ORDER BY {order} LIMIT 21 OFFSET %s",params)
+    params.append((page-1)*size)
+    c.execute(f"SELECT {fields} FROM {tbl(74)} WHERE {' AND '.join(where)} ORDER BY {order} LIMIT {size+1} OFFSET %s",params)
     result=c.fetchall()
-    return [public(record(x)) for x in result[:20]],len(result)>20
-def query(c,u,r,view,page=1,batch='',brief=False,part=''):
+    return [public(record(x)) for x in result[:size]],len(result)>size
+def query(c,u,r,view,page=1,batch='',brief=False,part='',size=0):
+    if view=='profile':
+        from backend.profile import view as my_profile
+        return my_profile(c,u,r)
+    if r=='care':
+        require(view in {'base','study','help','applications'},'老师仅可访问学员工作台',403)
     def get(i,roles=(),state=None):
         records=rows(c,i,None if r in roles else u,state)
         if i in STUDENT_TABLES:records=assigned(c,u,r,records)
@@ -219,9 +296,15 @@ def query(c,u,r,view,page=1,batch='',brief=False,part=''):
     if view=='security':return identity.security(c,u,r)
     if view=='base':
         who=None if r in EMP else u
-        docs=[p for p in rows(c,12,state='上架',limit=None) if not p.get('series') and (not p.get('until') or p['until']>=day())]
+        c.execute(f"SELECT * FROM {tbl(12)} WHERE state=%s AND JSON_EXTRACT(data,'$.series') IS NULL ORDER BY created DESC",('上架',))
+        docs=[p for p in map(record,c.fetchall()) if not p.get('until') or p['until']>=day()]
         active=[p['country'] for p in docs if p.get('country') in TRACKS]
-        info=dict(demo=LOCAL_DEMO,httpsMode=WEB,trial=env('DB_PORT')=='23965' and not LOCAL_DEMO,user=u if r!='guest' else '',role=r,label=ROLES[r],projects=docs,countries=list(CORE)+[k for k in TRACKS if k in active],day=day(),asr=bool(env('ASR')),tts=bool(env('TTS')),tasks=get(25,state='待办'),notices=get(31),alerts=get(20,BOSS) if r in CARE else [],cases=get(75) if r in EMP-LEADS else [])
+        info=dict(auditTag=activity_log.ticket(u),demo=LOCAL_DEMO,httpsMode=WEB,trial=env('DB_PORT')=='23965' and not LOCAL_DEMO,user=u if r!='guest' else '',role=r,label=ROLES[r],projects=docs,countries=list(CORE)+[k for k in TRACKS if k in active],day=day(),asr=bool(env('ASR')),tts=bool(env('TTS')),tasks=get(25,state='待办'),notices=get(31),alerts=get(20,BOSS) if r in CARE else [],cases=get(75) if r in EMP-LEADS else [])
+        if r=='care':
+            info.update(projects=[],countries=[],cases=[])
+        if r=='admin':
+            c.execute(f"SELECT COUNT(*) n FROM {tbl(2)} WHERE state=%s",('待审核',))
+            info['waiting']=c.fetchone()['n']
         if r=='student':info['checkin']=checkin.status(c,u)
         if r in CARE:
             info['pending']={'待审批':sum(1 for x in rows(c,17,state='待审批',limit=None) if r in BOSS or x.get('teacher','care')==u),
@@ -231,9 +314,9 @@ def query(c,u,r,view,page=1,batch='',brief=False,part=''):
     if view=='events':return dict(events=rows(c,13,state='开放'),bookings=get(14,LEADS))
     if view=='assess':
         allowed(r,LEADS|CLIENT|{'guest'})
-        items,more=assessment_page(c,u,r,page,batch)
+        items,more=assessment_page(c,u,r,page,batch,size or 20)
         return dict(offers=portfolio.catalogue(c,u,r)['offers'],items=items,page=page,more=more,batch=batch,permissions=[{'rid':x['rid'],'title':x['title'],'state':x['state']} for x in rows(c,64,u)])
-    if view=='leads':return pipeline65.crm(c,u,r,page,batch,part)
+    if view=='leads':return pipeline65.crm(c,u,r,page,batch,part,size or 50)
     if view=='cohort':return pipeline65.snapshot(c,u,r,batch=='sample')
     if view=='daily':
         allowed(r,EMP)
@@ -248,7 +331,11 @@ def query(c,u,r,view,page=1,batch='',brief=False,part=''):
     if view=='study':
         allowed(r,CARE|{'student'});return dict(grades=get(16,CARE),progress=get(22,CARE),deadlines=get(30,CARE))
     if view=='help':
-        allowed(r,CLIENT|EMP);return dict(leave=[x for x in get(17,CARE) if r!='care' or x.get('teacher','care')==u],complaint=get(21,CARE),mood=get(19))
+        allowed(r,CLIENT|EMP)
+        mood=[{k:v for k,v in x.items() if k not in ('tag','score','level','risk','riskLevel')} for x in get(19)] if r=='student' else get(19)
+        data=dict(leave=[x for x in get(17,CARE) if r!='care' or x.get('teacher','care')==u],complaint=get(21,CARE),mood=mood)
+        if r in CARE:data['care']=checkin.overview(c,r,u)
+        return data
     if view=='orders':
         allowed(r,CLIENT|EMP)
         orders=[public(x) for x in rows(c,44,limit=None) if x['owner']==u or r in BOSS|{'finance'} or x.get('handler')==u or (r=='care' and x.get('teacher')==u and fetch(c,2,ref=x['owner']).get('teacher','care')==u) or (not x.get('handler') and r in LEADS)]
@@ -256,20 +343,68 @@ def query(c,u,r,view,page=1,batch='',brief=False,part=''):
         return dict(orders=orders,fees=[x for x in get(47,EMP) if x['order'] in ids and (x['due']>=day() or x['state']=='核验通过')],standards=get(46,BOSS|{'finance'}) if r in BOSS|{'finance'} else [])
     if view=='reports':
         allowed(r,BOSS)
-        recent=rows(c,26,limit=20)
-        return dict(reports=recent[:1] if brief else get(26,BOSS),weights=get(70,BOSS),
-                    history=[{k:x[k] for k in ('rid','title','created')} for x in recent],
+        # Only the latest document is rendered. Never materialise the previous 19 bodies.
+        if brief:
+            c.execute(f"""SELECT rid,created,JSON_UNQUOTE(JSON_EXTRACT(data,'$.title')) AS title
+                          FROM {tbl(26)} WHERE state<>%s ORDER BY created DESC,rid DESC LIMIT 20""",('已归档',))
+            history=c.fetchall()
+            reports=[public(fetch(c,26,rid=history[0]['rid']))] if history else []
+        else:
+            reports=get(26,BOSS)
+            history=[{key:x[key] for key in ('rid','title','created')} for x in reports[:20]]
+        return dict(reports=reports,weights=get(70,BOSS),history=history,
                     subscriptions=rows(c,27,owner=u,state='启用'))
     if view=='admin':
         allowed(r,{'admin'})
-        return dict(availableCountries=list(TRACKS),health=readiness(),models=ROUTES,names=MODEL_NAMES,docs=get(9,{'admin'}),audit=get(35,{'admin'})[:25],events=get(36,{'admin'}),checks={k:bool(env(k)) for k in ('MODELS','EMBED','ASR','TTS','OCR','CRM','OA','SIS','ERP','NOTIFY','POLICY')})
+        from backend.accounts import roster
+        from backend import manual_sms
+        return dict(**roster(c),relay=manual_sms.overview(),availableCountries=list(TRACKS),health=readiness(),models=ROUTES,names=MODEL_NAMES,docs=get(9,{'admin'}),audit=[public(x) for x in rows(c,35,limit=25) if x['state']!='已归档'],events=get(36,{'admin'}),checks={k:bool(env(k)) for k in ('MODELS','EMBED','ASR','TTS','OCR','CRM','OA','SIS','ERP','NOTIFY','POLICY')})
+    if view=='logs':
+        allowed(r,BOSS)
+        return dict(activity=activity_log.recent(),audit=[public(x) for x in rows(c,35,limit=100) if x['state']!='已归档'],health=readiness())
     raise HTTPException(404,'未知模块')
+@app.get('/school-image/{rid}')
+def school_image(rid:str,request:Request,response:Response):
+    require(re.fullmatch('[a-f0-9]{24}',rid),'图片不可用',404)
+    u,sid=session(request,response)
+    with transaction(readonly=True) as c:
+        image=portfolio.picture(c,rid,identity.validate(c,u,sid))
+    return Response(image,media_type='image/jpeg')
+
 @app.get('/api/{view}')
-def read(view:str,request:Request,response:Response,page:int=1,batch:str='',brief:bool=False,part:str=''):
+def read(view:str,request:Request,response:Response,page:int=1,batch:str='',brief:bool=False,part:str='',size:int=0):
+    require(size in (0,10),'每页数量无效')
     require(1<=page<=1000000,'页码超出范围')
     u,sid=session(request,response)
-    with transaction() as c:return query(c,u,identity.validate(c,u,sid),view,page,batch,brief,part)
+    with transaction(readonly=view in ('reports','events','offers','leads','assess','base')) as c:
+        data=query(c,u,identity.validate(c,u,sid),view,page,batch,brief,part,size)
+    response.body=json.dumps(data,ensure_ascii=False,allow_nan=False,separators=(',',':'),
+                             default=lambda x:x.isoformat()).encode()
+    response.status_code=200
+    response.headers['content-type']='application/json'
+    response.headers['content-length']=str(len(response.body))
+    return response
 def action(c,u,r,op,d,sid):
+    if op in ('profile_save','phone_change','password_change'):
+        from backend.profile import update
+        return update(c,u,r,op,d,sid)
+    if r=='care':
+        require(op in {'chat','speak','voice','grade','progress','deadline','edit','remove','approve',
+                        'reply','complaint','close','sync','apply_progress','apply_download','forget','task','custom_reminder'},
+                '老师仅可处理学员相关事项',403)
+        if op in ('edit','remove'):require(d.get('kind')=='grade','老师只能编辑本班成绩',403)
+        if op=='complaint':require(d.get('student'),'请指定所负责的学生',422)
+        if op=='sync':teacher_access(c,u,r,field(d,'student',28))
+    if op in ('shortcut_config','shortcut_start','shortcut_stop'):
+        require(LOCAL_DEMO and r=='admin','仅本机管理员可操作',403)
+        from demo.iphone import manage
+        return manage(c,u,r,sid,op,d)
+    if op in ('sms_preview','sms_confirm','sms_cancel'):
+        from backend import manual_sms
+        return manual_sms.manage(c,u,r,op,d)
+    if op=='account_review':
+        from backend.accounts import decide
+        return decide(c,u,r,d)
     if op in ('case_add','case_run'):return evaluation.manage(c,u,r,op,d)
     if op in ('channel_spend','refresh_cohort'):return pipeline65.manage(c,u,r,op,d)
     if op in ('offer_create','offer_review'):return portfolio.offer(c,u,r,op,d)
@@ -278,8 +413,12 @@ def action(c,u,r,op,d,sid):
     if op in ('mfa_begin','mfa_confirm','access_request','access_review','access_revoke'):return identity.identity(c,u,r,op,d,sid)
     if op in ('material_pack','policy_refresh'):
         allowed(r,{'admin'})
-        from backend.materials import import_pack,refresh
-        return refresh(c,u) if op=='policy_refresh' else import_pack(c,u)
+        if op=='policy_refresh':
+            from backend.materials import refresh
+            return refresh(c,u)
+        require(not WEB,'仅限本地环境',403)
+        from demo.fixtures.materials import import_pack
+        return import_pack(c,u)
     if op=='message':
         allowed(r,EMP)
         target=field(d,'id',28)
@@ -297,6 +436,19 @@ def action(c,u,r,op,d,sid):
         allowed(r,LEADS)
         require(d.get('kind')=='prospect','请选择草稿类型')
         return lead_fields(text)
+    if op=='custom_reminder':
+        allowed(r,CLIENT|EMP)
+        title=mask(field(d,'title',80) or '提醒事项')
+        due=when(d)
+        clock=field(d,'time',5)
+        if clock:require(re.fullmatch(r'([01][0-9]|2[0-3]):[0-5][0-9]',clock),'提醒时间应为 HH:MM')
+        require(due<='2099-12-31' and due+' '+clock>now().strftime('%Y-%m-%d %H:%M'),'请设置未来的提醒时间')
+        key='custom:'+digest(u+':'+title+':'+due+':'+clock)
+        val=dict(title=title,due=due,time=clock,personal=True,student=u)
+        old=fetch(c,25,ref=key,lock=True)
+        if old:change(c,25,old,'待办',val)
+        else:put(c,25,u,'待办',val,key)
+        return {'message':'已创建提醒 · '+due+' '+val['time']}
     if op=='reminder':
         allowed(r,{'student'})
         x=link(c,30,d.get('id'),u,r,set(),['已发布'])
@@ -373,37 +525,50 @@ def action(c,u,r,op,d,sid):
 @app.post('/api/{op}')
 def submit(op:str,d:dict,request:Request,response:Response):
     u,sid=session(request,response)
+    if op=='ui_events':return activity_log.client(u,d)
     for key,value in d.items():
         require(isinstance(value,(str,int,float,bool)) or value is None,'不接受嵌套字段')
         if key in ('id','name','text','base64','channel','phone','detail','alias','interest','title','status','role','kind','student'):
             require(isinstance(value,str),'字段需为文本 · '+key)
     with transaction() as c:
         if WEB and op in ('material_pack',):raise HTTPException(403,'外部环境禁止导入演示包')
-        if op in ('login','logout','demo_login'):
+        if op=='demo_login':raise HTTPException(403,'请使用账号和密码登录')
+        if op=='sms_send':
+            from backend import sms
+            if d.get('purpose')=='profile':
+                require(identity.validate(c,u,sid)!='guest','请先登录',403)
+                return sms.send(c,u,d,owner=identity.sms_owner(fetch(c,2,ref=u)))
+            return sms.send(c,u,d)
+        if op=='register':
+            slow('signup:'+digest(request.client.host if request.client else 'local'))
+            from backend.accounts import register
+            return register(c,u,d)
+        if op in ('login','logout'):
             name='visitor-'+uid()
-            if op=='demo_login':
-                require(LOCAL_DEMO and not WEB,'仅支持本地演示环境',403)
-                name=field(d,'name',28)
-                require(name in ROLES and name!='guest','未知演示角色')
-                require(not identity.factor(fetch(c,2,ref=name)) and persona(c,name)==name,'演示角色不可用',403)
-                audit(c,name,'演示身份切换','local')
             if op=='login':
-                name=field(d,'name',30);slow('login:'+digest(name))
-                password=field(d,'password',120);x=fetch(c,2,ref=name,lock=True)
-                ok=False
-                if x and x['state']=='启用':
-                    if x.get('hash'):ok=secrets.compare_digest(x['hash'],pwdhash(password,x['salt']))
-                    elif name in ROLES:ok=secrets.compare_digest(env(name.upper()+'_PASS').encode(),password.encode())
+                require(set(d)<={'name','password','otp'},'登录不可指定身份')
+                name=field(d,'name',30)
+                if int(cache.get('login:'+digest(name)) or 0)>=15:raise HTTPException(429,'尝试频繁，请稍后再试')
+                password=field(d,'password',120);require(password==d['password'],'账号或密码不正确',401);x=fetch(c,2,ref=name,lock=True)
+                ok=bool(x and x['state'] in ('启用','待审核') and identity.password_matches(x,password))
                 if WEB and name in ROLES and name!='admin':ok=False
+                failures='login:'+digest(name)
+                if not ok:slow(failures)
                 require(ok,'账号或密码不正确',401)
+                require(x['state']=='启用','申请正在审核，管理员分配身份后即可登录',403)
+                if identity.factor(x):slow('otp:'+digest(name))
                 identity.second(c,x,d)
                 audit(c,name,'登录','web')
-            cache.delete('auth:'+sid,'ctx:'+sid,'epoch:'+sid,'pending:'+sid);new_session(response,name,0 if op=='logout' else fetch(c,2,ref=name).get('epoch',0));return {'ok':True}
+            if op!='logout':request.state.actor=name
+            cache.delete('auth:'+sid,'ctx:'+sid,'epoch:'+sid,'pending:'+sid);new_session(response,name,0 if op=='logout' else identity.session_version(x));return {'ok':True}
         role=identity.validate(c,u,sid)
         rid=request.headers.get('x-request-id','')
         if rid:
             require(re.fullmatch('[a-z0-9-]{10,50}',rid),'请求编号异常')
-            put(c,35,u,'受理',dict(action=op,target=str(d.get('id',''))[:24]),'req:'+sid+':'+rid)
+            put(c,35,activity_log.alias(u),'受理',dict(action=op if op in activity_log.ACTIONS else 'other',target=activity_log.alias(d.get('id',''))),'req:'+activity_log.alias(sid+':'+rid))
         result=action(c,u,role,op,d,sid)
-        if not rid and role!='guest':audit(c,u,op,str(d.get('id',''))[:24])
+        if op=='password_change':
+            cache.delete('auth:'+sid,'ctx:'+sid,'epoch:'+sid,'pending:'+sid)
+            response.delete_cookie(COOKIE,httponly=True,samesite='strict',secure=WEB or env('HTTPS')=='1')
+        if not rid and role!='guest':audit(c,u,op if op in activity_log.ACTIONS else 'other',d.get('id',''))
         return result or {'ok':True}

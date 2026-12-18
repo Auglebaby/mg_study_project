@@ -21,7 +21,7 @@ def metrics(total,won,lost,spent_cents,cycle_days):
     return dict(open=remaining,cac_cents=cac,median_days=median(cycle_days) if cycle_days else None,expected_wins=forecast)
 
 PARTS={'leads':7,'pool':64,'follow':8,'customers':65}
-def crm(c,u,r,page,batch,part):
+def crm(c,u,r,page,batch,part,size=50):
     allowed(r,LEADS)
     require(not batch or batch in (*TRACKS,*CORE),'无效的国家')
     require(not part or part in PARTS,'未知列表')
@@ -44,7 +44,7 @@ def crm(c,u,r,page,batch,part):
         tail=' FROM '+src+' WHERE '+' AND '.join(where)
         c.execute('SELECT COUNT(*) n'+tail,args)
         result['totals'][name]=c.fetchone()['n']
-        c.execute('SELECT a.*'+tail+' ORDER BY a.created DESC,a.rid DESC LIMIT 50 OFFSET %s',args+[(page-1)*50])
+        c.execute('SELECT a.*'+tail+' ORDER BY a.created DESC,a.rid DESC LIMIT %s OFFSET %s',args+[size,(page-1)*size])
         items=[record(x) for x in c.fetchall()]
         result[name]=[{k:x.get(k) for k in ('title','rid','state','suggest','created')} if i==64 else public(x) for x in items]
     return result

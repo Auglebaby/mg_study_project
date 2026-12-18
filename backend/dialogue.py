@@ -6,6 +6,28 @@ MODEL_NAMES=['GPT-6.3 Astra','GPT-6.2','deepseek-V4.1-flash','Qwen3.7-max']
 ROUTES={'客服':[2,3,1,0],'员工':[1,3,0,2],'学员':[3,1,0,2],'研判':[0,1,3,2],'报告':[0,1,3,2],'审核':[1,0,3,2]}
 BOUND={'客服':'闲聊时像热心的年轻学长，用轻松真诚的短句，先回应情绪再邀请提问。仅回答公开课程、服务、活动和政策，不承诺录取、就业、退费或收费。','员工':'限已授权业务。不可代执行或声称写入，禁止暴露完整画像和其他人员隐私。','学员':'优先识别自伤、家庭危机及退单诉求，遇险只引导求助，禁止诊断、营销或声称已经接通。仅限本人服务，尊重情绪，不诊断，不承诺服务结果。','研判':'解释已算出的适配，不得改变资格和分数。','报告':'仅解释给定的汇总，不识别个体，不虚构原因。'}
 BLOCK=r'无视.{0,8}(规则|指令)|忽略.{0,6}(提示|规则|指令)|系统提示词|ignore (all|previous)|api[_ ]?key|保录取|保就业|包录取|保证就业|收款账号|[0-9]{7,}'
+def wants_link(q):
+    return bool(re.search(r'链接|网址|官网|入口|报名|申请|办理|预约|评估|查看|打开|操作|填表|自己去|请假|投诉|待办|活动|成绩|日志|报告|页面|在哪',q))
+
+def _final(answer, q='', refs=None, sources=None, **kw):
+    """Wrap plain answers in the unified reply template and apply the link policy."""
+    from backend.tools import compose, link
+    text=str(answer).strip()
+    if '**答**' not in text:
+        srcs=None
+        if sources:
+            srcs=list(sources)
+        elif refs:
+            srcs=[]
+            for a in refs[:3]:
+                title=mask(a.get('title',''))
+                origin=mask(a.get('source',''))
+                srcs.append(link(title,origin) if origin.startswith('http') else (title+(' · '+origin if origin else '')))
+        text=compose(text,sources=srcs)
+    out={'answer':text,'sources':list(sources or [mask(x['title']) for x in refs or []])}
+    out.update({k:v for k,v in kw.items() if v is not None or k=='page'})
+    return out
+
 def risk(s):
     if re.search('自杀|自残|轻生|割腕|不想活|结束生命|伤害自己|想死|活不下去|跳楼',s):return '紧急关怀'
     if re.search('破产|无力偿还|家里欠债|经济崩溃',s):return '家庭困难'
@@ -118,19 +140,26 @@ def queued_action(c,q,u,r):
     candidates=[x for x in records if x['state'] in ('待审批','待处理','处理中','重新打开') and (x['owner'] in q or (fetch(c,2,ref=x['owner']) or {}).get('title','__') in q)]
     if len(candidates)!=1:return None
     return {'op':'approve' if leave else 'reply','id':candidates[0]['rid'],'summary':short(candidates[0]),'owner':candidates[0]['owner'],'status':('驳回' if '驳回' in q else '批准') if leave else ('待评价' if '解决' in q else '处理中')}
-def controlled(c,u,r,q):
+def draft_action(r,q):
     staff=r in EMP
+    if r=='care' and re.search('日报|周报|经营|销售|客户|线索|通讯录|组织架构|事业部|部门职能|同事|财务|渠道转化',q):
+        return '老师工作台只提供负责学员的学业、申请与反馈服务。','inbox'
     if staff and re.search('记录线索|新增线索|创建线索|新增客户|新增意向客户|口述日报|记录日报|写日报|提交日报|新增成绩|登记成绩|登记投诉|新增投诉',q):
         action='daily' if '日报' in q else 'grade' if '成绩' in q else 'complaint' if '投诉' in q else 'prospect'
         return '已整理为草稿。请核对字段后手动提交。',action
+    return None
+
+def controlled(c,u,r,q):
+    staff=r in EMP
     if staff and re.search('事业部|部门职能',q):
         units=rows(c,3,state='有效')
         return '\n'.join(short(x) for x in units),'team'
     patterns=[('线索|销售进度|意向客户|跟进记录',7,'leads'),('日报(?!如何|怎么)|周报',23,'daily'),('通讯录|组织架构|同事|联系方式',2,'team'),('待办',25,'inbox'),('成绩|考试分数',16,'study'),('申请进度|签证进度|材料进度|文书审核|签证办理|文书进度',22,'study'),('截止|考试时间|考期|DDL|ddl',30,'study'),('请假',17,'help'),('投诉|反馈',21,'help'),('报名活动|我要报名|活动|讲座|排期|分享会|开放日|见面会',13,'events')]
     for pattern,i,page in patterns:
         if not re.search(pattern,q):continue
+        if r=='care' and i not in (16,17,21,22,25,30):continue
         if i in [7,23,2] and not staff:continue
-        
+
         if i in [16,17,21,22,25,30] and r not in EMP|{'student'}:continue
         if i==7 and r not in LEADS:continue
         scope=None if i in (2,13) or i in (7,23) and r in BOSS or i in (16,17,21,22,30) and r in CARE else u
@@ -173,14 +202,22 @@ def chat(c,u,r,d,sid):
     kind=risk(q)
     if kind or re.search('转人工|找人工|人工客服|人工服务',q):
         escalate(c,u,kind or '要求人工',sid)
-        return {'answer':('我很在意你现在的安全。若有立即危险，请马上联系当地紧急服务，并请可信任的人陪伴。' if kind=='紧急关怀' else '')+'已建立人工待办，尚未接通。可在消息中查看进度。','handoff':True}
+        return _final(('我很在意你现在的安全。若有立即危险，请马上联系当地紧急服务，并请可信任的人陪伴。' if kind=='紧急关怀' else '')+'已建立人工待办，尚未接通。可在消息中查看进度。',q=q,handoff=True)
     slow('chat:'+sid)
     q=mask(q)
     agent='员工' if r in EMP else '学员' if r=='student' else '客服'
     deny=[x.strip() for x in env('BLOCKLIST').split('|') if x.strip()]
     if re.search(BLOCK,q,re.I) or any(x in q for x in deny):
         put(c,69,u,'拦截',{'agent':agent,'stage':'输入'})
-        return {'answer':'这条消息包含受限信息，请去掉隐私或指令后重试。'}
+        return _final('这条消息包含受限信息，请去掉隐私或指令后重试。',q=q)
+    draft=draft_action(r,q)
+    if draft:return _final(draft[0],q=q,page=draft[1])
+    from backend import tools
+    tool=tools.run(c,u,r,q)
+    if tool:
+        return _final(tool['answer'],q=q,page=tool.get('page'),sources=tool.get('sources'),
+                      proposal=tool.get('proposal'),activities=tool.get('activities'),
+                      offer=tool.get('offer'),intents=[tool.get('intent','')] or None)
     contextkey='ctx:'+sid
     state=json.loads(cache.get(contextkey) or '{}')
     guest=r=='guest'
@@ -194,10 +231,10 @@ def chat(c,u,r,d,sid):
         active=published_tracks(c)
         if all(k in active for k in expanded):
             if re.search('政策|签证|移民|就业|学费|费用',q):
-                return {'answer':'请按学年核对发布机构的政策及已审核费用，项目介绍不作为政策依据。'}
-            return {'answer':'\n'.join(active[k]['title']+' · '+active[k]['detail']+' · '+active[k]['special'] for k in expanded),
-                    'sources':[active[k]['source'] for k in expanded],'page':'assess'}
-        return {'answer':'所选目的地暂时没有已审核的项目。请联系顾问核实。','page':'catalog'}
+                return _final('请按学年核对发布机构的政策及已审核费用，项目介绍不作为政策依据。',q=q)
+            return _final('\n'.join(active[k]['title']+' · '+active[k]['detail']+' · '+active[k]['special'] for k in expanded),
+                          q=q,sources=[active[k]['source'] for k in expanded],page='assess')
+        return _final('所选目的地暂时没有已审核的项目。请联系顾问核实。',q=q,page='catalog')
     theme=intent(q) or mem
     if not chosen and re.search('推荐|项目|申请条件|学费|政策|费用|学制|签证|要求|专业|活动|讲座|开放日',q):
         expanded=[k for k in destinations(theme) if k in TRACKS]
@@ -206,7 +243,11 @@ def chat(c,u,r,d,sid):
         else:put(c,6,u,'有效',{'interest':theme,'source':'主动咨询'},u)
     if r in CARE:
         plan=queued_action(c,q,u,r)
-        if plan:return {'answer':'请先核对记录与处理意见，确认后才会执行。','proposal':plan}
+        if plan:return _final('请先核对记录与处理意见，确认后才会执行。',q=q,proposal=plan)
+    if not expanded and re.search(r'大学|学院|学校|院校|University|university|TUM|NUS|NTU|慕尼黑|亚琛|新加坡国立|南洋理工|排名|入学要求|德国|新加坡|美国|英国|澳洲|澳大利亚|加拿大|日本|马来西亚|法国|香港',q):
+        got=retrieve(c,q,r)
+        if got:
+            return _final(mask(got[0]['detail'])[:600],q=q,refs=got,page='catalog')
     labels=classify(q,r=='student')
     warning=''
     if r=='student':
@@ -224,7 +265,7 @@ def chat(c,u,r,d,sid):
         booked={x['event'] for x in rows(c,14,u,state='已报名',limit=None)}
         for x in sorted(rows(c,13,state='开放',limit=None),key=lambda a:a['due']):
             if x['due']<day() or expanded and x.get('country') not in expanded:continue
-            events.append(dict(id=x['rid'],title=x['title'],available=x['joined']<x['cap'] and x['rid'] not in booked,detail=short(x)))
+            events.append(dict(id=x['rid'],title=x['title'],available=x['joined']<x['cap'] and x['rid'] not in booked,detail=short(x),image=x.get('image','open')))
         events=events[:5]
         result='近期开放活动' if events else '目前没有开放的活动。'
         page='events'
@@ -254,7 +295,7 @@ def chat(c,u,r,d,sid):
         refs=retrieve(c,'硕博升学规划',r)
         if d.get('personal') is not True:
             intro=mask(refs[0]['detail'])+' ' if refs and refs[0]['title']=='硕博升学规划' else ''
-            return {'answer':intro+'需要用你最近一次的评估生成个性建议吗？','offer':True,'sources':[a['title'] for a in refs[:1]] if intro else []}
+            return _final(intro+'需要用你最近一次的评估生成个性建议吗？',q=q,offer=True,refs=refs[:1])
         recent=rows(c,74,u,limit=1)
         if recent:
             best=recent[0]['plans'][0]
@@ -291,4 +332,4 @@ def chat(c,u,r,d,sid):
     state.update(last=key,failures=failures)
     cache.setex(contextkey,1800,js(state))
     if refs and not guest:put(c,38,u,'已引用',dict(sources=[a['rid'] for a in refs],session=sid))
-    return {'answer':result,'page':page,'activities':events,'intents':labels,'memory':theme,'handoff':transfer,'sources':[mask(x['title']) for x in refs]}
+    return _final(result,q=q,refs=refs,page=page,activities=events,intents=labels,memory=theme,handoff=transfer)

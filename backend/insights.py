@@ -23,15 +23,20 @@ def pipeline(c,leads,work,complaints,mood,start,end,n,needs_feedback=True):
             FROM {tbl(8)} WHERE created >= %s AND created < %s""",(first,dt.date.fromisoformat(end)+dt.timedelta(days=1)))
         touched={x['id'] for x in c.fetchall()}
     stale=0
+    channels={}
+    topics=['德国','新加坡',*TRACKS,'智慧','实体','研学','赛事','校区']
+    stamp=now()
     for x in leads:
         phase=x['state'] if x.get('closed',end)<=end else '跟进中'
         if phase=='签约':paths['已跟进后签约' if x['rid'] in touched else '未记录跟进即签约']+=1
         if phase=='流失':
             losses[themes(x.get('reason',''),[('预算','贵|费用|预算|价格'),('时机','暂缓|时间|延期'),('其他选择','其他|竞品|对比'),('不再联系','联系不上|拒绝')],'待回访核实')]+=1
-        if phase=='跟进中' and (now()-x['updated']).days>=7:stale+=1
-        topic=next((p for p in ['德国','新加坡',*TRACKS,'智慧','实体','研学','赛事','校区'] if p in x['title']),'其他')
+        if phase=='跟进中' and (stamp-x['updated']).days>=7:stale+=1
+        topic=next((p for p in topics if p in x['title']),'其他')
         groups[topic]+=1
-        samples.append((mask(x.get('channel') or '未知渠道'),topic,'有跟进' if x['rid'] in touched else '无跟进',int(phase=='签约')))
+        channel=x.get('channel') or '未知渠道'
+        if channel not in channels:channels[channel]=mask(channel)
+        samples.append((channels[channel],topic,'有跟进' if x['rid'] in touched else '无跟进',int(phase=='签约')))
     conversion=[['转化路径与回访','条数'],['跟进中超过 7 天无更新',stale]]
     for title,counts in [('咨询方向',groups),('签约路径',paths),('流失记录',losses)]:
         conversion.extend([[title+' · '+k,v] for k,v in counts.most_common()])

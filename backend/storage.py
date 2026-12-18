@@ -20,6 +20,7 @@ def env(key,default=''):
     if LOCAL_DEMO and (key in ('MODELS','EMBED','OCR','ASR','TTS','CRM','ERP','OA','NOTIFY','SIS','POLICY','INTERNAL_TOKEN') or key.endswith('_TOKEN')):
         return LOCAL_ENDPOINTS.get(key,'')
     return os.getenv('MX_'+key,default)
+CONTAINER=env('CONTAINER')=='1'
 def require(condition,msg,code=422):
     if not condition: raise HTTPException(code,msg)
 def now(): return dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).replace(tzinfo=None)
@@ -58,7 +59,7 @@ def ddl(i):
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin"""
 def connect():
     if LOCAL_DEMO:raise RuntimeError('演示模式不连接 MySQL')
-    return pymysql.connect(host='127.0.0.1',port=int(env("DB_PORT","23961")),user='mxsvc',password=env('DB_KEY'),database='mxedu',charset='utf8mb4',connect_timeout=4,read_timeout=300,write_timeout=10,cursorclass=pymysql.cursors.DictCursor)
+    return pymysql.connect(host='database' if CONTAINER else '127.0.0.1',port=int(env("DB_PORT","23961")),user='mxsvc',password=env('DB_KEY'),database='mxedu',charset='utf8mb4',connect_timeout=4,read_timeout=300,write_timeout=10,cursorclass=pymysql.cursors.DictCursor)
 # Pool only connections which have committed successfully. Never retry a write.
 import queue,time
 _pool=queue.LifoQueue(maxsize=12)
@@ -82,10 +83,10 @@ def drain_pool():
         except queue.Empty:break
         if con.open:con.close()
 @contextmanager
-def transaction():
+def transaction(readonly=False):
     if LOCAL_DEMO:
         try:
-            with local_store.session() as cursor:
+            with local_store.session(readonly=readonly) as cursor:
                 yield cursor
         except local_store.sqlite3.IntegrityError as exc:
             raise HTTPException(409,'记录已存在或格式不符，请刷新后重试') from exc
@@ -142,15 +143,16 @@ def change(c,i,r,state=None,d=None,owner=None):
     c.execute(f'UPDATE {tbl(i)} SET data=%s,state=%s,owner=%s,revision=revision+1,updated=%s WHERE rid=%s AND revision=%s',(js(data),state or r['state'],owner or r['owner'],now(),r['rid'],r['revision']))
     require(c.rowcount==1,'数据已变更，请刷新后重试',409)
 def audit(c,user,what,target,phase='成功'):
-    return put(c,35,user,phase,{'action':what,'target':target})
+    from backend.activity_log import alias
+    return put(c,35,alias(user),phase,{'action':what,'target':alias(target)})
 def notify(c,to,text,topic):
     return put(c,31,to,'未读',{'title':mask(text),'topic':topic})
-cache=redis.Redis(host='127.0.0.1',port=23962,password=env('CACHE_KEY'),decode_responses=True,socket_timeout=3)
-blobs=Minio('127.0.0.1:23964',access_key='mxobjects',secret_key=env('STORE_KEY'),secure=False)
+cache=redis.Redis(host='sessions' if CONTAINER else '127.0.0.1',port=6379 if CONTAINER else 23962,password=env('CACHE_KEY'),decode_responses=True,socket_timeout=3)
+blobs=None if not env('STORE_KEY') else Minio('objects:9000' if CONTAINER else '127.0.0.1:23964',access_key='mxobjects',secret_key=env('STORE_KEY'),secure=False)
 bucket='mx-private'
 if LOCAL_DEMO:
-    from backend import local_store
-    from backend.local_cache import LocalCache
+    from demo.storage import local_store
+    from demo.storage.local_cache import LocalCache
     cache=LocalCache()
     blobs=local_store.FileStore()
 def slow(key):
@@ -167,7 +169,13 @@ def getfile(key):
     finally:r.close();r.release_conn()
 def request_json(url,payload=None,token='',timeout=6,method=None):
     parts=urlsplit(url)
-    if parts.scheme!='https' and not (parts.scheme=='http' and parts.hostname in ('127.0.0.1','localhost','::1')):raise ValueError('requires TLS')
+    if parts.scheme!='https' and not (parts.scheme=='http' and (parts.hostname in ('127.0.0.1','localhost','::1') or (CONTAINER and parts.netloc=='vectors:8080'))):raise ValueError('requires TLS')
+    if (LOCAL_DEMO and parts.hostname=='127.0.0.1' and parts.path=='/LLM'
+            and parts.scheme=='http' and parts.port and payload is not None
+            and method in (None,'POST') and token and token==env('INTERNAL_TOKEN')
+            and url==LOCAL_ENDPOINTS.get('LLM')):
+        from demo.gateway.transport import post
+        return post(parts.port,parts.path,js(payload).encode(),token,timeout)
     headers={'Content-Type':'application/json'}
     if token:headers['Authorization']='Bearer '+token
     req=urllib.request.Request(url,data=None if payload is None else js(payload).encode(),headers=headers,method=method)
@@ -182,7 +190,7 @@ def remote(name,d,timeout=10):
     except (OSError,ValueError,TypeError) as exc:
         raise HTTPException(503,'接口暂不可用，请核对服务或改用手动输入') from exc
 def vector(path,payload=None,method=None):
-    return request_json('http://127.0.0.1:23963/v1/'+path,payload,env('VECTOR_KEY'),timeout=90 if path=='schema' else 6,method=method)
+    return request_json(('http://vectors:8080/v1/' if CONTAINER else 'http://127.0.0.1:23963/v1/')+path,payload,env('VECTOR_KEY'),timeout=90 if path=='schema' else 6,method=method)
 def grams(t):
     s=re.sub(r'\W','',t.lower())
     return set(s[n:n+2] for n in range(max(1,len(s)-1)))|set(re.findall('[a-z0-9]{2,}',s))

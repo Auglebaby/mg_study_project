@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d2c44"/><stop offset="0.55" stop-color="#2d4a6e"/><stop offset="1" stop-color="#4f7396"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ead5"/><stop offset="1" stop-color="#cfa96a"/></linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#g)"/>
+  <circle cx="58" cy="46" r="36" fill="#ffd98a" opacity="0.18"/>
+  <path d="M0 158 L60 132 L120 150 L180 128 L240 148 L290 134 L320 146 L320 200 L0 200Z" fill="#152033" opacity="0.72"/>
+  <g transform="translate(128 52)">
+    <path d="M10 92 L10 34 L46 22 L82 34 L82 92Z" fill="#213a57" stroke="#7aa0c2" stroke-width="2"/>
+    <path d="M0 34 L46 14 L92 34 L82 42 L46 28 L10 42Z" fill="url(#b)"/>
+    <rect x="22" y="52" width="12" height="18" fill="#f2e4c8"/>
+    <rect x="44" y="52" width="12" height="18" fill="#f2e4c8"/>
+    <rect x="66" y="52" width="12" height="18" fill="#f2e4c8"/>
+    <path d="M40 92 L40 66 L56 66 L56 92Z" fill="#d9b47a"/>
+    <path d="M108 96 L128 70 L148 96Z" fill="#c8963e" opacity="0.9"/>
+    <circle cx="128" cy="64" r="26" fill="none" stroke="#f0d9a8" stroke-width="2" opacity="0.55"/>
+  </g>
+  <text x="20" y="40" fill="#f5f8fc" font-size="22" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">美国 · 探索研学</text>
+  <text x="20" y="62" fill="#d2e0ee" font-size="11" font-family="Segoe UI, Microsoft YaHei, sans-serif">实践课堂 · 校园文化 · 多元探索</text>
+</svg>

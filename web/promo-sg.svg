@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e2433"/><stop offset="0.55" stop-color="#17425c"/><stop offset="1" stop-color="#2c6d86"/></linearGradient>
+    <linearGradient id="w" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fdfe8" stop-opacity="0.55"/><stop offset="1" stop-color="#2c6d86" stop-opacity="0.2"/></linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#g)"/>
+  <circle cx="52" cy="42" r="38" fill="#ffe7a3" opacity="0.14"/>
+  <path d="M0 148 L60 128 L120 144 L180 124 L240 146 L290 130 L320 142 L320 200 L0 200Z" fill="#0a1a24" opacity="0.75"/>
+  <g transform="translate(138 54)">
+    <path d="M0 88 C10 30 34 16 50 16 C66 16 90 30 100 88Z" fill="#173b4f" stroke="#3d8fa8" stroke-width="2"/>
+    <path d="M14 88 C22 44 38 32 50 32 C62 32 78 44 86 88Z" fill="#215b73"/>
+    <path d="M146 40 L172 40 L172 58 L146 58Z M166 58 L172 58 L172 92 L166 92Z" fill="#f6f1e3"/>
+    <path d="M170 92 L196 62 L222 92Z" fill="#e4d7bd"/>
+    <path d="M40 56 L60 56 L60 70 L40 70Z" fill="#f6f1e3"/>
+    <circle cx="50" cy="70" r="9" fill="#1d4a5c"/>
+  </g>
+  <path d="M0 170 C40 150 80 156 120 168 C160 180 210 150 260 160 C290 166 310 176 320 180 L320 200 L0 200Z" fill="url(#w)"/>
+  <text x="20" y="40" fill="#f2f8fb" font-size="22" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">新加坡 · 升学衔接</text>
+  <text x="20" y="62" fill="#c9e2ec" font-size="11" font-family="Segoe UI, Microsoft YaHei, sans-serif">国际课程 · 多元文化 · 安全城市</text>
+</svg>

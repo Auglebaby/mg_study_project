@@ -22,7 +22,7 @@ def check(get, *, demo=False, production=False):
     if not secure(origin,mode=='preproduction') or origin!='https://'+urlsplit(origin).netloc:issues.append('PUBLIC_ORIGIN')
     for k in ['TLS_CERT','TLS_KEY']:
         if not get(k) or not Path(get(k)).is_file():issues.append(k)
-    if get('DB_PORT')!=('23965' if mode=='preproduction' else '23961'):issues.append('DB_PORT')
+    if get('DB_PORT')!=('3306' if get('CONTAINER')=='1' else '23965' if mode=='preproduction' else '23961'):issues.append('DB_PORT')
     keys=['DB_KEY','STORE_KEY','CACHE_KEY','VECTOR_KEY','SIGN','ADMIN_PASS']
     for k in keys:
         if len(get(k))<24:issues.append(k)

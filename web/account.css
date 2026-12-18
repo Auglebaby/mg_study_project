@@ -1,0 +1,78 @@
+[hidden]{display:none!important}
+#audit-state{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#fff3db;padding:8px 14px;color:#613e08;border:1px solid #cdab6e;border-radius:8px;z-index:9;font-size:13px;width:max-content;max-width:92vw;pointer-events:none}
+body{padding-bottom:env(safe-area-inset-bottom,0px)}
+button,input,select,textarea{touch-action:manipulation}
+dialog:has(.entry){width:min(440px,94vw);border-radius:18px;padding:36px 34px 22px;max-height:92dvh}
+dialog:has(.entry) h2{margin:0 0 8px;font:600 29px/1.5 var(--song);letter-spacing:.05em}
+dialog:has(.entry) .entry svg{display:none}
+.entry>p,.registration .muted{font-size:14px;line-height:1.8;color:#556e61}
+.entry form{margin-top:20px}
+.entry input{height:47px;padding-inline:13px;font-size:16px;background:#fff}
+.entry form .primary{width:100%;min-height:47px;letter-spacing:.09em}
+.entry label{font-size:14px;margin:13px 0}
+.entry label .muted{font-size:12px;font-weight:400}
+.entrySwitch{text-align:center;color:var(--muted);padding-top:10px}
+.entrySwitch button{font-weight:600}
+.registration details{margin-top:16px}
+.registration summary{font-weight:600;color:#174939}
+.registration h2{margin:4px 0 10px}
+.wx-card{background:radial-gradient(ellipse at top right,#366959,transparent 65%),#103b30;color:#fff8e8;border-radius:16px;padding:clamp(22px,5vw,46px)}
+.wx-card .over{color:#f2cf94}
+.wx-card h2{color:inherit;font-size:clamp(26px,4vw,36px);margin:9px 0}
+.wx-card p{color:#d9e9dc;margin-bottom:18px}
+.wx-card .actions{margin:0}
+.wx-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:9px;margin:14px 0 24px}
+.wx-links button{padding:10px 5px;min-height:50px}
+.wx-links button:hover{background:#dfede5}
+.h565{margin-inline:auto}
+.h565>section{margin-bottom:16px}
+@media(max-width:760px){
+ .bar .access button,.bar .menu{min-height:44px}
+ .access .plain{padding:5px}
+ .bar .brand{gap:5px}
+ .bar .brand strong{font-size:20px}
+ .bar{min-height:64px}
+ .bar .access{gap:2px}
+ .bar .access button{font-size:14px}
+ dialog:has(.entry){padding:26px 22px 20px}
+ dialog input,dialog textarea,.chat textarea{font-size:16px}
+ .wx-links{grid-template-columns:1fr 1fr}
+ .wx-links button{text-align:left;padding:12px 16px;background:#fff;border-radius:10px}
+ .wx-links button:after{content:'›';float:right;color:#966734}
+ body[data-page=wechat] main>.intro .minor{display:none}
+ body[data-page=wechat] .intro{margin:20px 0 16px}
+ body[data-page=wechat] .intro .over{display:none}
+ .h565,.chat{padding-bottom:env(safe-area-inset-bottom,0px)}
+ .chat #log{min-height:180px;max-height:45dvh;overscroll-behavior:contain}
+ .chat textarea{resize:vertical}
+ .registration article .actions{width:100%;justify-content:flex-start}
+ .table{overflow-x:auto;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
+ .table table{font-variant-numeric:tabular-nums}
+ .actions button{max-width:100%;white-space:normal}
+ .registration article h3,.registration article p{overflow-wrap:anywhere}
+}
+@media(max-width:374px){
+ .bar .brand strong{font-size:17px;letter-spacing:0}
+ .bar .brand svg{width:27px}
+ .bar .access button{font-size:13px;padding-inline:6px}
+ .bar{gap:2px;width:94%}
+}
+@media(max-height:540px){dialog{max-height:92dvh}.bar nav.open{max-height:70dvh}}
+
+#wx-dock{display:none}
+@media(max-width:760px){
+ .wx-mode{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ #wx-dock{display:grid;position:fixed;inset:auto 0 0;z-index:6;grid-template-columns:repeat(3,1fr);padding:8px 5% calc(8px + env(safe-area-inset-bottom,0px));gap:8px;background:#fffef9f7;backdrop-filter:blur(14px);border-top:1px solid var(--edge)}
+ #wx-dock .current{background:var(--pine);color:#fff}
+ #wx-dock button{min-height:44px;font-size:15px}
+ .wx-mode:has(textarea:focus,input:focus) #wx-dock,.wx-mode:has(nav.open) #wx-dock{display:none}
+ .wx-mode #toast,.wx-mode #audit-state{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ .wx-mode .chat #log{max-height:39dvh}
+ .wx-mode .chat form{scroll-margin-bottom:120px}
+ .wx-mode .wx-links{margin-bottom:18px}
+}
+
+.audit-history{background:#fff;padding:18px;border:1px solid var(--edge);border-radius:10px;margin:12px 0 20px}
+.audit-history summary{font-weight:600}
+.audit-history .table{max-width:100%;overflow:auto;font-variant-numeric:tabular-nums}
+.audit-history td{white-space:nowrap}

@@ -43,4 +43,3 @@ if __name__=='__main__':
     options=cli.parse_args()
     os.environ['MX_OCR']=''
     print('已写入草稿' if options.commit else '预览，不写入',ingest(options.root.resolve(),options.commit))
-

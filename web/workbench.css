@@ -1,0 +1,168 @@
+/* A single document scroll, with horizontal panning reserved for wide data. */
+.feed-pager{grid-column:1/-1;display:flex;justify-content:center;gap:12px;margin:16px 0 8px}
+.feed-pager[hidden]{display:none}
+.feed-pager .actions{justify-content:center}
+.feed-pager button{min-height:44px}
+.table{overflow-x:auto;max-height:none}
+.echart-chart{height:285px}
+/* Keep the old canvas within its card while ResizeObserver redraws it. */
+.echart-chart>div:first-child,.echart-chart canvas{max-width:100%}
+.echarts-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:24px}
+.echart-card{min-width:0;border-radius:10px;padding:20px;background:#fffefa}
+.echart-card h3{font-size:17px;line-height:1.6}
+.echart-card:last-child:nth-child(odd){grid-column:1/-1}
+.program .photo img{width:100%;height:100%;object-fit:cover;display:block}
+.program .photo{overflow:hidden}
+.promo-card .promo-cap{padding:32px 15px 12px;background:linear-gradient(transparent,#071f19db)}
+.promo-cap small{color:inherit;background:none;padding:0}
+.promo-card .promo-cap strong{font-size:20px}
+.event-card{border-radius:8px;padding:15px;background:#fffef9;gap:22px}
+.event-poster,.poster-preview{width:100%;max-height:172px;object-fit:cover;border-radius:6px}
+.event-card .actions{flex-wrap:wrap}
+.admin-shell{display:block}
+.admin-main,.admin-grid,.admin-card,.admin-side{min-width:0}
+.admin-side{position:static;display:flex;flex-wrap:wrap;gap:6px;flex-direction:row;background:none;border:none;box-shadow:none;padding:0;margin-bottom:18px}
+.admin-side button{border-radius:6px;padding:9px 14px}
+.admin-side button.on{background:#174c3f;color:#fff}
+.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.admin-main>.admin-card:first-child{display:none}
+.admin-card{padding:24px;border-radius:10px;box-shadow:none}
+.admin-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.admin-quick button{background:#f1f5ee;gap:8px;min-width:0;white-space:normal;border-radius:8px;position:relative;min-height:98px;align-items:flex-start;padding:15px;border-color:#e3e9dd}
+.admin-quick button:hover{background:#e7f1e5}
+.admin-quick button:after{content:'↗';position:absolute;right:11px;top:10px;color:#9a6c36}
+.admin-quick button strong{padding-right:15px}
+.admin-quick small{padding:0;background:none;color:#536b61}
+.inbox-brief{background:linear-gradient(120deg,#0c352c,#195a48);color:#fff9e9;display:flex;flex-wrap:wrap;align-items:center;gap:24px 42px;padding:28px 32px;margin-bottom:18px;border-radius:12px}
+.inbox-brief div:first-child{margin-right:auto}
+.inbox-brief span{color:#f5d69d;font-size:13px;letter-spacing:.08em}
+.inbox-brief h2{margin:7px 0 0;font-size:27px}
+.inbox-brief b{display:block;font:34px/1.25 Georgia;color:#ffdda0}
+.notify-item{padding:16px 10px;cursor:pointer;gap:12px;position:relative}
+.notify-item:not(.read){border-left:3px solid #c69043;padding-left:15px}
+.notify-item.read{opacity:1;color:#596e62}
+.notify-item:hover{background:#edf4ed}
+.notify-item h3{line-height:1.65}
+.bell svg{flex:none}
+.bell .badge{font-variant-numeric:tabular-nums}
+.desk .bar .access .bell{width:auto;position:relative}
+.sms-qr img{width:min(100%,310px);display:block;margin:auto}
+.sms-qr button{white-space:normal;margin-top:14px}
+.sms-row{display:flex;align-items:start;gap:12px}
+.sms-row label{flex:1}
+.sms-row button{margin-top:26px}
+.concealed:not(:focus){-webkit-text-security:disc;color:#587366}
+.field-tip{display:block;font-size:12px}
+.chat-window{max-width:992px;margin:0 auto 24px;border-radius:16px;background:#fffcf6;box-shadow:0 14px 40px #113a2c09}
+.chat-window+.pair,.care65{max-width:992px;margin-inline:auto}
+.chat-panel-head{background:#124336;color:#fff8e7;padding:16px 22px}
+.chat-panel-head .avatar{font:22px Georgia;background:#f2d49a;color:#16382f}
+.chat-panel-head h2{font-size:18px;color:inherit}
+.chat-panel-head small{color:#d4e5da;background:none;padding:0}
+#log{height:auto;min-height:230px;max-height:min(52vh,580px);padding:24px;gap:18px;background:#f2f5ef;overflow-y:auto}
+#log .empty{margin:auto;max-width:28em;font-size:16px;text-wrap:balance}
+#log .bubble{flex:none;max-width:min(82%,680px);margin:0;font-size:15px;line-height:1.8;overflow-wrap:anywhere;white-space:normal;text-align:left}
+#log .bubble.me{white-space:pre-wrap}
+#log .bubble.ai p{margin:0 0 7px;color:inherit}
+#log .bubble.ai p:last-child{margin:0}
+.bubble .md-list{padding-left:20px}
+.chat-tools{display:flex;justify-content:flex-end;gap:5px;padding:6px 15px;background:#fff}
+.chat-tools button{min-height:36px;font-size:13px;padding:6px 12px}
+.chat-tools button:last-child{margin-left:auto}
+.chat-window form{display:block;margin:0;background:#fff;padding:0 15px 15px}
+.chat-window .chat-input{display:flex;align-items:end;gap:8px;border:1px solid #c6d6c9;border-radius:12px;padding:10px}
+.chat-input:focus-within{box-shadow:0 0 0 3px #1e74501a;border-color:#397d60}
+.chat-input textarea{flex:1;min-width:0;min-height:62px;resize:vertical;border:0;padding:6px;background:transparent}
+.chat-input textarea:focus{outline:none;box-shadow:none}
+@media(max-width:960px){
+ .admin-grid,.echarts-grid{grid-template-columns:minmax(0,1fr)}
+ .admin-quick{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .desk .bar .access .bell{padding:6px;min-width:32px}
+}
+@media(max-width:760px){
+ .promo-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .promo-card .promo-cap{padding:25px 8px 10px;white-space:normal}
+ .promo-card .promo-cap strong{font-size:16px}
+ .promo-card .promo-cap small{font-size:11px}
+ .event-card{grid-template-columns:minmax(0,1fr);gap:12px;padding:12px}
+ .admin-card{padding:14px}
+ .admin-quick button{padding:10px;gap:3px}
+ .admin-side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .admin-side button{font-size:13px;padding:6px;white-space:normal;text-align:center;justify-content:center}
+ .inbox-brief{padding:20px;gap:12px 28px}
+ .inbox-brief div:first-child{width:100%}
+ .inbox-brief h2{font-size:24px}
+ .inbox-brief b{font-size:27px}
+ .chat-input{flex-wrap:wrap;justify-content:flex-end}
+ .chat-input textarea{flex-basis:100%;min-height:54px}
+ .chat-input button,.chat-tools button{min-height:44px}
+ .chat-window form{padding:0 9px 10px}
+ .chat-tools{padding:3px 9px}
+ .chat-tools button{padding:4px 8px}
+ #log{padding:14px 10px;min-height:190px;max-height:44dvh}
+ #log .bubble{max-width:95%;font-size:14px}
+ .echart-card{padding:12px}
+ .echart-chart{height:255px}
+ .bar .access{gap:2px}
+ .feed-pager button{width:100%}
+}
+@media print{.feed-pager,.chat-tools,.sms-qr{display:none!important}.echart-card{break-inside:avoid}}
+
+.campus-photo{display:block;width:min(100%,460px);aspect-ratio:2/1;object-fit:cover;border-radius:9px;margin:12px 0}
+.desk .bar .access button[data-act=logout]{display:inline-flex;justify-content:center;min-height:44px;flex:none;font-weight:600}
+@media(min-width:1101px){
+ .desk .bar .access{display:flex;flex-direction:column-reverse}
+ .desk .bar .access .menu{display:none}
+ .desk .bar .access button[data-act=logout]{width:100%;background:#fff2d7;color:#143e32}
+ .desk .bar .access button[data-act=logout]:hover{background:#ffdb9e}
+}
+
+.inbox-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin-inline-start:6px;border-radius:12px;background:#f7d397;color:#123a30;font:700 12px/1 system-ui}
+
+.bar .access .profile-launch{white-space:nowrap;min-height:44px}
+.bar .access .profile-short{display:none}
+.self-panel{margin-top:16px;overflow-wrap:anywhere}
+dialog:has(.self-panel){width:min(448px,94vw);border-radius:18px;padding:30px;background:#fffefa}
+dialog:has(.self-panel) h2{margin:0 50px 0 0;font:600 26px/1.5 var(--song);color:#133f33}
+.self-intro{display:flex;align-items:center;gap:16px;background:#123e33;color:#fffefa;padding:18px;border-radius:12px}
+.self-intro>span{flex:none;display:grid;place-items:center;width:50px;height:50px;background:#f8dfaa;color:#143b30;border-radius:50%;font:600 24px var(--song)}
+.self-intro b{font-size:19px}
+.self-intro p{font-size:14px;color:#e0eae2;margin:3px 0 0}
+.self-panel dl{margin:10px 0 16px}
+.self-line{display:grid;grid-template-columns:5em minmax(0,1fr) auto;align-items:center;border-bottom:1px solid #e6e6dc;min-height:56px;font-size:15px}
+.self-line dt,.self-panel .muted{color:#58695f}
+.self-line dd{margin:0;color:#153c33}
+.self-panel .text{min-height:44px;font-size:14px;color:#185442;text-decoration:underline;text-underline-offset:4px;padding:6px}
+.self-panel>.text,.self-panel .primary{width:100%;min-height:46px}
+.self-panel .actions{margin-top:18px}
+.self-panel .muted,.self-note{font-size:14px;line-height:1.6;margin:8px 0 14px}
+.self-note{color:#135140;background:#e9f2ec;padding:10px;border-radius:6px}
+.self-panel .self-clear{display:flex;align-items:center;gap:10px;font-size:14px}
+.self-clear input{width:18px;height:18px}
+@media(min-width:1101px){
+ .desk .bar .access .profile-launch{color:#fff7df;background:transparent;width:100%;border:1px solid #ffffff42;justify-content:center}
+ .desk .bar .access .profile-launch:hover{background:#ffffff15}
+ .desk .bar .access{gap:5px}
+}
+@media(max-width:760px){
+ .bar .access .profile-full{display:none}
+ .bar .access .profile-short{display:inline}
+ .bar .access .profile-launch{padding-inline:6px}
+ dialog:has(.self-panel){padding:22px 18px}
+ .self-line{grid-template-columns:4.6em minmax(0,1fr) auto;font-size:14px}
+}
+@media(max-width:370px){
+ .bar:has(.profile-launch) .brand strong{display:none}
+}
+
+.pairing,.pair-setup,.shortcut-help{font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+.pairing code{display:block;background:#edf3ef;color:#154639;padding:10px 12px;border-radius:8px;margin:6px 0 12px;white-space:normal;user-select:all;overflow-wrap:anywhere}
+.pair-cert{display:inline-block;padding:10px 0;color:#155a47;text-decoration:underline;text-underline-offset:4px}
+.pairing summary,.shortcut-help summary{font-weight:600;color:#164f3e}
+.pair-once img{display:block;margin:0 auto;max-width:100%}
+.shortcut-help ol{padding-left:20px}
+.shortcut-help li{margin:8px 0}
+.pair-setup label:has([type=checkbox]){display:flex;gap:10px;align-items:center}
+.pair-setup [type=checkbox]{width:18px;flex:none}
+dialog:has(.pairing,.pair-setup){width:min(490px,94vw);padding:24px}
+@media print{.pairing,.pair-setup{display:none!important}}

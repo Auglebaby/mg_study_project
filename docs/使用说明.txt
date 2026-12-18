@@ -2,12 +2,13 @@
 Meixue is an AI-powered education platform for study abroad advising, application tracking, and student support. Its mobile-friendly workspace helps students explore programs and stay connected with advisors.
 
 启动
-在项目根目录打开 PowerShell。源码版按 README.md 的快速开始步骤安装依赖，执行 .\.venv\Scripts\python.exe -B -m backend.demo。带运行时的离线版执行 .\runtime\python.exe -B -m backend.demo。启动后访问 http://127.0.0.1:18786/ 。离线版内置 Windows x64 运行时，源码版需 Python 3.10 / 3.11 和 requirements.txt 中的依赖。关闭服务用 Ctrl+C。不要输入真实个人资料。演示身份切换、预填资料和时间模拟仅限本地演示。
+在项目根目录打开 PowerShell。源码版按 README.md 的快速开始步骤安装依赖，执行 .\.venv\Scripts\python.exe -B -m demo。带运行时的离线版执行 .\runtime\python.exe -B -m demo。启动后访问 http://127.0.0.1:18786/ 。离线版内置 Windows x64 运行时，源码版需 Python 3.10 / 3.11 和 requirements.txt 中的依赖。关闭服务用 Ctrl+C。不要输入真实个人资料。禁止免密切换身份，预填资料和时间模拟仅限本机。
 本版数据独立保存。旧版继续保留，未迁移旧库或用户附件。不要将不同版本共用一个数据目录。测试用例和模拟账号不能在公网使用。
 
-体验路径
-1. 点「体验身份」选学员，进入「咨询助手」发一句话，展开「学习关怀」，选择「模拟七天未联系」。进入「微信助手」和「消息待办」可看到同一条未读关怀。正常计时从学员成功发送第一条消息开始，满 168 小时后由后台每 30 秒扫描一次。下次发消息会重新计时。只收一条，点「知道了」标记已读。在关怀中可关闭提醒。暂停期间仍记录最后联系时间，重新开启时按最近联系计时。离线期间的到期消息在服务恢复后处理。
-2. 顾问在「院校项目」提交版本，另一名主管或管理员复核。院校、专业、入学季相同会生成新版本。所有材料、学历和分项费用共用该版来源与复核记录。可点「按此评估」做单人匹配。多人表格保持「按国家评估」，用 docs/示例/八国申请人400名.csv。院校版分值按学历和专业关键词计算，须人工复核。示例院校、费用、政策和模拟答复不可用于真实办理。
+注册与登录详见 docs/账号与验收.md。角色边界、手动发送注册验证码与最新测试详见 docs/管理权限与本机验收.md。
+操作路径
+1. 登录经管理员审批的学员账号，进入「咨询助手」发一句话，展开「学习关怀」，选择「模拟七天未联系」。进入微信 H5 的「咨询助手」和「消息待办」可看到同一条未读关怀。正常计时从学员成功发送第一条消息开始，满 168 小时后由后台每 30 秒扫描一次。下次发消息会重新计时。只收一条，点「知道了」标记已读。在关怀中可关闭提醒。暂停期间仍记录最后联系时间，重新开启时按最近联系计时。离线期间的到期消息在服务恢复后处理。
+2. 顾问在「院校项目」提交版本，另一名主管或管理员复核。院校、专业、入学季相同会生成新版本。所有材料、学历和分项费用共用该版来源与复核记录。可点「按此评估」做单人匹配。多人表格保持「按国家评估」，用 docs/examples/八国申请人400名.csv。院校版分值按学历和专业关键词计算，须人工复核。示例院校、费用、政策和模拟答复不可用于真实办理。
 3. 学员从「院校项目」开始申请，进入「院校申请」分项提交，支持 PDF、TXT、PNG、JPG，单份限 6 MB。辅导老师核对后退回补件或递交，继续更新录取、签证和完成状态。可在此页对家长账号 parent 授予最长 90 天的进度查看权，随时撤销。家长端看不到附件。微信助手是同源 H5 入口，未接公众号、小程序或系统级推送。
 4. 顾问进入「客户跟进」，四个列表分别分页。主管进入「渠道分析」查看业务口径，演练用「查看合成样本」。月费用按人民币元录入，同渠道同月覆盖。未填费用、零元花费和无签约分别处理。获客成本按当月登记费用除以同月建档客户累计签约数，周期为建档到签约的自然日中位数。每小时汇总，可手动刷新。演示中的全部数据均属测试用途。
 5. 主管进入「运行值班」指定主管或管理员值班。后台独立任务按事件编号投递，接收者须按 event 去重并返回 accepted=true。失败 30、60、120、240 秒后重试，第 5 次失败进入人工补偿，租约 60 秒，超时可重新领取。50 条积压、待补偿、心跳中断、慢请求及服务异常会显示告警。紧急风险 5 分钟、优先风险 15 分钟未受理则升级。进程完全停机需外部监控。
@@ -17,10 +18,12 @@ Meixue is an AI-powered education platform for study abroad advising, applicatio
 工程目录
 backend/　FastAPI 入口 server.py、业务、权限、关怀、投递、模型、资料解析和存储适配。
 web/　原生网页、移动适配样式、静态图和同源 H5 助手。
-database/　75 张逻辑关联表的建表 SQL、数据生成和查询计划。无物理外键。
-ops/　容器编排、配置生成、发布检查、模型评测、灾备及本机语音组件。
+database/　75 张逻辑关联表的建表 SQL、迁移和查询计划。无物理外键。
+demo/　本机网关、虚构知识、演示库和 Windows 媒体组件。
+deploy/　私有、临时与生产容器编排。
+ops/　配置生成、发布检查、模型评测与灾备。
 tests/　单元、HTTP、移动端、异常、负载和恢复演练。
-docs/　说明、样本、逐项验收和证据。运行中产生的 local/、runtime/ 不属于业务源码。
+docs/　使用说明、示例、验收摘要、项目提示词、部署与日志。运行中产生的 local/、runtime/ 不属于业务源码。
 
 其他运行方式
 安装 Docker Desktop 与 Python 后，按根目录 README.md 中的「启动 MySQL 私有环境或临时测试栈」执行启动和停止命令。私有环境访问 http://127.0.0.1:18783/ ，临时联调访问 http://127.0.0.1:18779/ 。两个容器栈共用 Redis、MinIO、Weaviate 端口，不可同时开。首次生成 .env 或 .env.trial，请独立保管，禁止入库。演示使用 SQLite 和本机回环模拟服务。MySQL 不会自动载入全套演示数据。不得把示例 SQL 导入正式库。
@@ -32,4 +35,4 @@ docs/　说明、样本、逐项验收和证据。运行中产生的 local/、ru
 用 python -B -m ops.vault65 rebuild 重建在用知识，校验数量与召回后切换本机索引。rollback 恢复上一次索引指针。需保留原向量集合。多机部署需协调各自指针。
 
 测试
-从根目录运行 python -B -m tests.demo_test。追加 --edge 需 Node、Playwright 和 Edge，TEST_WINDOWS_MEDIA=1 启用 Windows 合成语音和 OCR。单元与容器测试参照 .github/workflows/check.yml。tests/https_rehearsal.py、tests/restore_rehearsal.py、tests/mysql_world_test.py 和 tests/cohort_benchmark.py 仅限空的隔离测试栈，绝不在业务库运行。性能原始数据.csv 为历史回归样本。
+从根目录运行 python -B -m tests.e2e.demo_test。追加 --edge 需 Node、Playwright 和 Edge，TEST_WINDOWS_MEDIA=1 启用 Windows 合成语音和 OCR。单元与容器测试参照 .github/workflows/check.yml。tests/integration/https_rehearsal.py、tests/integration/restore_rehearsal.py、tests/integration/mysql_world_test.py 和 tests/performance/cohort_benchmark.py 仅限空的隔离测试栈，绝不在业务库运行。tests/performance/legacy.csv 为历史回归样本。

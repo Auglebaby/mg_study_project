@@ -13,6 +13,6 @@ if __name__=='__main__':
         raise SystemExit()
     require_ready(env,LOCAL_DEMO)
     origin=urlsplit(env('PUBLIC_ORIGIN'))
-    uvicorn.run('backend.server:app',host='127.0.0.1',port=origin.port or 443,proxy_headers=False,
+    uvicorn.run('backend.server:app',host='0.0.0.0' if env('CONTAINER')=='1' else '127.0.0.1',port=8443 if env('CONTAINER')=='1' else origin.port or 443,proxy_headers=False,
                 ssl_keyfile=env('TLS_KEY'),ssl_certfile=env('TLS_CERT'),server_header=False,
                 limit_concurrency=96,timeout_keep_alive=5,access_log=False)

@@ -1,7 +1,7 @@
 let crmPart='leads',crmPage=1,sampleMode=false
-const extraLabels={offers:'院校项目',applications:'院校申请',security:'账号与授权',cohort:'渠道分析',evaluation:'模型评测',ops:'运行值班',wechat:'微信助手'}
+const extraLabels={offers:'院校项目',applications:'院校申请',security:'账号与授权',cohort:'渠道分析',evaluation:'模型评测',ops:'运行值班',logs:'操作日志'}
 function extraPages(){
- return ['offers',...(care()||role('student','parent')?['applications']:[]),...(boss()?['cohort','evaluation','ops']:[]),...(!guest()?['security']:[]),'wechat']
+ return ['offers',...(care()||role('student','parent')?['applications']:[]),...(boss()?['cohort','evaluation','ops','logs']:[]),...(!guest()?['security']:[])]
 }
 const hidden65=(k,v)=>'<input type="hidden" name="'+E(k)+'" value="'+E(v)+'">'
 const choose65=(k,label,items,none='')=>'<label>'+E(label)+'<select name="'+k+'"'+(none?' required':'')+'>'+(none?'<option value="">'+E(none)+'</option>':'')+items.map(([v,t])=>'<option value="'+E(v)+'">'+E(t)+'</option>').join('')+'</select></label>'
@@ -9,11 +9,17 @@ function pickOffer(){
  return D.offers?.length?choose65('offer','按院校版本评估（单人）',[['','按国家评估'],...D.offers.map(p=>[p.rid,p.title+' V'+p.version])]):''
 }
 const kv=(k,v)=>'<p><b>'+E(k)+'</b>　'+E(v)+'</p>'
+const campusPhoto=p=>p.photo?'<img class="campus-photo" loading="lazy" src="'+E(p.photo)+'" alt="'+E(p.school)+' 校园照片">':''
 function offerInfo(p){
- return '<details><summary>版本 '+E(p.version)+' · 有效至 '+E(p.until)+'</summary>'+kv('学历',p.backgrounds.join(' / '))+kv('材料',p.materials.join(' / '))+kv('费用',p.fees.map(f=>f.item+' '+f.amount+' '+p.currency).join(' · '))+kv('依据',p.source)+(p.reviewer?kv('复核人',p.reviewer):'')+'</details>'
+ return campusPhoto(p)+'<details><summary>版本 '+E(p.version)+' · 有效至 '+E(p.until)+'</summary>'+kv('学历',p.backgrounds.join(' / '))+kv('材料',p.materials.join(' / '))+kv('费用',p.fees.map(f=>f.item+' '+f.amount+' '+p.currency).join(' · '))+kv('依据',p.source)+(p.reviewer?kv('复核人',p.reviewer):'')+'</details>'
 }
+let offerFilter='',offerPage=1
 function offers65(){
- return (sales()?actions(btn('新增院校版本','offer_create','','primary')):'')+section('开放申请 · '+D.offers.length,list(D.offers,p=>row(p,actions(role('student')&&btn('开始申请','apply_start',p.rid,'primary'),pages().includes('assess')&&btn('按此评估','match_offer',p.rid)),offerInfo(p)),'暂无有效院校版本。可在课程与项目查看其他服务。'),'分项费用仅供核对，缴费结果由工作人员人工核验。')+(sales()?section('版本记录',list(D.records,p=>row(p,boss()&&['待复核','上架'].includes(p.state)?btn('复核与下架','offer_review',p.rid):'',tag('提交 · '+p.owner)+offerInfo(p)))):'')
+ const matches=D.offers.filter(x=>!offerFilter||x.country===offerFilter)
+ const visible=matches,pager=''
+ const filters=destinationTabs('offer-filter',offerFilter)
+
+ return catalogPromo('offer-filter')+(sales()?actions(btn('新增院校版本','offer_create','','primary')):'')+filters+section('开放申请 · '+matches.length,list(visible,p=>row(p,actions(sales()&&btn(p.photo?'更换图片':'上传图片','offer_create',p.rid),role('student')&&btn('开始申请','apply_start',p.rid,'primary'),pages().includes('assess')&&btn('按此评估','match_offer',p.rid)),offerInfo(p)),'暂无有效院校版本。可在课程与项目查看其他服务。')+pager,'分项费用仅供核对，缴费结果由工作人员人工核验。')+(sales()?section('版本记录',list(D.records.filter(p=>!offerFilter||p.country===offerFilter),p=>row(p,boss()&&['待复核','上架'].includes(p.state)?btn('复核与下架','offer_review',p.rid):'',tag('提交 · '+p.owner)+offerInfo(p)))):'')
 }
 function applications65(){
  const student=role('student')
@@ -36,19 +42,20 @@ function security65(){
  if(!boss())return a+b
  return '<div class="pair">'+a+b+'</div>'+section('审批协作',actions(btn('发起申请','access_request','','primary'))+list(D.pending,x=>row({...x,title:x.target+' · '+x.title},btn('审批','access_review',x.rid),tag([x.owner,x.value,x.until].filter(Boolean).join(' · '))),'暂无待审批申请'),'申请人和审批人须不同，且至少一人为管理员。')+
  section('有效授权',list(D.issued,g=>row({title:g.owner+' · '+g.scope,detail:g.value+' · 至 '+g.until},btn('撤销','access_revoke',g.rid))))+
- section('账号状态',table([['账号','角色','部门','状态'],...D.users.map(x=>[x.name,x.role,x.team,x.state])]))+
+ section('账号状态',table([['账号','角色','部门','状态'],...D.users.map(x=>[x.name,rolesCN[x.role]||x.role,x.team,x.state])]))+
  section('最近审计',list(D.audit,x=>row({title:x.actor+' · '+x.action,detail:x.time+' · '+x.target})))
 }
-function crm65(){
- const name={leads:'跟进记录',pool:'待认领',follow:'跟进明细',customers:'正式客户'},count=D.totals[crmPart],n=Math.max(1,Math.ceil(count/50))
- const pager=actions(crmPage>1&&btn('上一页','crm-page',crmPage-1),tag(crmPage+' / '+n),crmPage<n&&btn('下一页','crm-page',crmPage+1))
- return (B.demo?destinationTabs('lead-country',leadFilter):'')+actions(btn('新增咨询','prospect','','primary'),go('assess','批量研判'))+
- actions(...Object.entries(name).map(([k,t])=>btn(t,'crm-tab',k,k===crmPart?'primary':'minor')))+
- section(name[crmPart]+' · '+count,pager+list(D[crmPart],x=>{
+function crmRow(x){
    if(crmPart==='pool')return row(x,btn('认领','claim',x.rid),tag('建议顾问 '+x.suggest))
    if(crmPart==='leads')return row(x,x.state==='跟进中'?actions(x.callable&&btn('查看授权号码','contact',x.rid),btn('跟进','follow',x.rid),btn('编辑','leadedit',x.rid),btn('变更状态','finish',x.rid)):'',kv(x.alias||x.owner,x.contact))
    return row({...x,title:x.title||x.lead},'',tag(x.owner+' · '+x.created.slice(0,10)))
- })+pager)
+ }
+function crm65(){
+ const name={leads:'跟进记录',pool:'待认领',follow:'跟进明细',customers:'正式客户'},count=D.totals[crmPart],n=Math.max(1,Math.ceil(count/10))
+ const pager=mobile()?'':actions(crmPage>1&&btn('上一页','crm-page',crmPage-1),tag(crmPage+' / '+n),crmPage<n&&btn('下一页','crm-page',crmPage+1))
+ return (B.demo?destinationTabs('lead-country',leadFilter):'')+actions(btn('新增咨询','prospect','','primary'),go('assess','批量研判'))+
+ actions(...Object.entries(name).map(([k,t])=>btn(t,'crm-tab',k,k===crmPart?'primary':'minor')))+
+ section(name[crmPart]+' · '+count,list(D[crmPart],crmRow)+pager)
 }
 function cohort65(){
  const money=n=>n==null?'未录入':'¥'+(n/100).toFixed(2)
@@ -66,6 +73,12 @@ function eval65(){
  section('标注用例',actions(btn('新增用例','case_add','','primary'))+list(D.cases,x=>row({...x,detail:x.question},btn('运行','case_run',x.rid),tag(x.role+' · '+x.expected))))+
  section('评测历史',list(D.history,x=>row({...x,state:x.passed?'命中':'需复核',detail:x.answer||x.detected||'无依据'},'',tag(x.role)+tag(x.sources.join(' / ')))))
 }
+function logs65(){
+ const rows65=[['接收时间','来源','操作','结果','耗时 ms','标识'],...(D.activity||[]).map(x=>[new Date(x.at).toLocaleString('zh-CN'),x.source==='browser'?'浏览器':'服务端',x.name,x.status==='observed'?'已观察':x.status==='failed'?'失败':x.status,x.ms,String(x.actor||'').slice(0,10)])]
+ return section('服务健康',Object.entries(D.health||{}).map(([k,v])=>tag(k+' · '+(v?'在线':'异常'))).join(''))+
+ section('操作审计',list(D.audit,x=>row(x,'',tag(x.owner)+' '+E(String(x.created||'').slice(0,16)))),'暂无操作审计记录')+
+ section('最近操作记录 · '+(D.activity||[]).length,table(rows65),'仅显示脱敏代号。点击记录与接口处理结果分别列出。')
+}
 function reminder65(){
  if(!role('student'))return ''
  const x=B.checkin
@@ -74,11 +87,7 @@ function reminder65(){
  '<details><summary>学习关怀 · '+(x.enabled?'已开启':'已关闭')+'</summary><p>从最近一次发消息起满 7 天提醒一次。再次联系后重新计时。仅本人可见。</p>'+
  actions(btn(x.enabled?'关闭关怀':'开启关怀','checkin_toggle'),B.demo&&x.enabled&&x.contacted&&!x.sent&&btn('模拟七天未联系','checkin_preview'))+'</details></aside>'
 }
-function wechat65(){
- return '<div class="h565">'+reminder65()+section('镁学服务 · 公众号体验',kv('当前身份',B.label)+actions(go('chat','向助手提问','primary'),...['help','applications','study','inbox','orders','events','assess'].filter(k=>pages().includes(k)).map(k=>go(k,k==='help'&&care()?'请假审批':labels[k]))),'本机 H5 模拟入口，使用当前登录身份。消息、审批与网页同步。')+
- (guest()?actions(btn('登录体验','login','','primary')):section('最新提醒',list(B.notices.slice(0,5),x=>row(x)))+section('今日待办',list(B.tasks.filter(x=>x.due<=B.day),x=>row(x,btn('完成','taskdone',x.rid)))))+'</div>'
-}
-const extraWork={offers:offers65,applications:applications65,security:security65,cohort:cohort65,ops:ops65,evaluation:eval65,wechat:wechat65,leads:crm65}
+const extraWork={offers:offers65,applications:applications65,security:security65,cohort:cohort65,ops:ops65,evaluation:eval65,logs:logs65,leads:crm65}
 async function more65(a,id){
  const [rid,extra]=id.split(':')
  const app=D.items?.find?.(x=>x.rid===rid)
@@ -90,7 +99,22 @@ async function more65(a,id){
  case 'crm-page':crmPage=Number(id);await render(view);return true
  case 'crm-tab':crmPart=id;crmPage=1;await render(view);return true
  case 'match_offer':await render('assess');if($('[name=offer]'))$('[name=offer]').value=id;return true
- case 'offer_create':return show('院校与入学季',input('country','国家',D.countries)+input('school','院校')+input('major','专业')+input('term','入学季')+input('backgrounds','学历要求，多项用逗号分隔')+input('materials','申请材料，多项用逗号分隔')+input('currency','三位币种代码','text','CNY')+input('fees','分项费用，每行一项，例如 学费：1200.00','area')+input('source','本版材料、费用与条件的共同来源')+input('until','有效至','date',B.day))
+ case 'offer_create':{
+  const source=D.offers.find(p=>p.rid===id)
+  show(source?'更新院校图片 · 提交新版本':'院校与入学季',input('country','国家',D.countries)+input('school','院校')+'<label>院校图片（选填，JPG、PNG 或 WebP，最大 3 MB）<input type="file" name="picture" accept="image/jpeg,image/png,image/webp"><img class="poster-preview" hidden alt="院校照片预览"></label>'+input('major','专业')+input('term','入学季')+input('backgrounds','学历要求，多项用逗号分隔')+input('materials','申请材料，多项用逗号分隔')+input('currency','三位币种代码','text','CNY')+input('fees','分项费用，每行一项，例如 学费：1200.00','area')+input('source','本版材料、费用与条件的共同来源')+input('until','有效至','date',B.day),'')
+  if(source){
+   const fields=modal.querySelector('form').elements
+   for(const key of ['country','school','major','term','backgrounds','materials','currency','source','until','fees']){
+    const value=source[key]
+    fields[key].value=key==='fees'?value.map(f=>f.item+'：'+f.amount).join('\n'):Array.isArray(value)?value.join('，'):value
+    fields[key].disabled=true
+   }
+   fields.picture.required=true
+   const form=modal.querySelector('form')
+   form.insertAdjacentHTML('afterbegin',hidden65('original',source.rid)+'<p>仅修改图片，原版继续展示。新图经另一人复核后发布。</p>')
+  }
+  return true
+ }
  case 'offer_review':{
   const p=D.records.find(x=>x.rid===id)
   return show('审核院校版本',offerInfo(p)+input('status','处理结果',p.state==='上架'?['下架']:['驳回','上架']))

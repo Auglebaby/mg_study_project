@@ -23,29 +23,38 @@ jobs:
           node-version: "22"
       - name: Frontend checks
         run: |
+          node --check web/audit.js
           node --check web/app.js
+          node --check web/account.js
+          node --check web/folio.js
+          node tests/unit/check-folio.cjs
           node --check web/extension.js
-          node --check tests/mobile65.cjs
+          node --check tests/e2e/mobile65.cjs
           node --check web/visit.js
-          node tests/check-ui.cjs
-          node tests/check-visit.cjs
-          node tests/check-invite.cjs
-          node tests/check-style.cjs
+          node tests/unit/check-ui.cjs
+          node tests/unit/check-visit.cjs
+          node tests/unit/check-invite.cjs
+          node tests/unit/check-style.cjs
       - name: Verify isolation and contracts
         run: |
-          if git ls-files | grep -Eq '(^|/)\.env($|\.)'; then exit 1; fi
+          if git ls-files | grep -v -x '\.env\.example' | grep -E '(^|/)\.env($|\.)|(^|/)(local|runtime)/|\.(key|pem|sqlite3|pfx)$'; then exit 1; fi
           python -m pip install -r requirements.txt
           python -B -m ops.init_env .env.trial
-          python -B -m unittest -v tests.policy_test tests.period_test tests.segments_test tests.gate_test tests.reliability_test
-          python -B -m tests.demo_test
+          python -B -m unittest discover -s tests/unit -p '*_test.py'
+          python -B -m tests.e2e.demo_test
+      - name: Verify isolated runtime
+        run: |
+          docker compose --env-file .env.trial -f deploy/compose.yaml -f deploy/production.yaml config -q
+          docker build -t mx-service:verified .
+          docker run --rm --network none mx-service:verified python -B -c "import os,pathlib,backend.server,ops.serve_https; assert os.getuid()==10001 and not any(pathlib.Path(p).exists() for p in ('demo','tests','docs','local/private','.env','ops/init_env.py'))"
       - name: Exercise disposable services
         run: |
-          docker compose --env-file .env.trial -f ops/qa-compose.yaml up -d
+          docker compose --env-file .env.trial -f deploy/qa-compose.yaml up -d
           python -B -c 'from ops import launch; launch.ready()'
           python -B -m uvicorn backend.server:app --host 127.0.0.1 --port 18779 --no-access-log &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           curl --retry 120 --retry-delay 1 --retry-connrefused --max-time 5 -fsS http://127.0.0.1:18779/ >/dev/null
-          python -B -m unittest -v tests.limits_test tests.verify tests.acceptance65
+          python -B -m unittest -v tests.integration.limits_test tests.integration.verify tests.integration.acceptance65
       - if: always() && hashFiles('.env.trial') != ''
-        run: docker compose --env-file .env.trial -f ops/qa-compose.yaml down -v
+        run: docker compose --env-file .env.trial -f deploy/qa-compose.yaml down -v

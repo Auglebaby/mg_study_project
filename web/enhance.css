@@ -1,0 +1,94 @@
+/* 交互增强：图表、宣传图、聊天、折叠、提示 */
+.program .photo{overflow:hidden;position:relative}
+.program .photo img{display:block;width:100%;height:100%;object-fit:cover}
+.sms-row label{margin:0}
+.sms-row label > input{margin-top:4px}
+.echarts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:12px 0}
+.echart-card{background:var(--paper,#fff);border:1px solid var(--line,#d9dfd5);border-radius:14px;padding:12px 14px;box-shadow:0 2px 8px rgba(16,62,49,.04);min-width:0}
+.echart-card h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 4px;font-size:14px;font-weight:700;color:var(--green,#103e31)}
+.echart-card h3 small{font-weight:400;font-size:11px;color:var(--muted,#5b6d63)}
+.echart-chart{width:100%;min-width:0}
+.promo-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+.promo-card{position:relative;display:block;width:100%;padding:0;border:1px solid var(--line,#d9dfd5);border-radius:16px;overflow:hidden;background:#0f2a24;cursor:pointer;text-align:left;min-height:112px}
+.promo-card img{display:block;width:100%;height:118px;object-fit:cover;transition:transform .35s ease}
+.promo-card:hover img{transform:scale(1.06)}
+.promo-card .promo-cap{position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(transparent,rgba(6,18,14,.78));color:#fff;display:flex;flex-direction:column}
+.promo-card .promo-cap strong{font-size:14px;font-family:var(--song,serif)}
+.promo-card .promo-cap small{font-size:11px;opacity:.85}
+.event-card{display:grid;grid-template-columns:minmax(140px,240px) 1fr auto;gap:14px;align-items:center;padding:12px;border:1px solid var(--line,#d9dfd5);border-radius:16px;background:var(--paper,#fff);margin:10px 0}
+.event-card .event-poster{width:100%;height:96px;object-fit:cover;border-radius:12px;display:block}
+.event-card h3{margin:0 0 4px;font-size:15px;font-family:var(--song,serif)}
+.event-card h3 small{font-weight:400;font-size:11px;color:var(--brass,#966734);border:1px solid var(--line,#d9dfd5);padding:1px 6px;border-radius:99px}
+.event-card p{margin:2px 0;font-size:12px;color:var(--muted,#5b6d63);line-height:1.55}
+.event-card .actions{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:620px){.event-card{grid-template-columns:1fr}.event-card .event-poster{height:128px}.event-card .actions{justify-content:flex-start}}
+
+/* 聊天气泡与 Markdown */
+.chat-window{border:1px solid var(--line,#d9dfd5);border-radius:18px;background:linear-gradient(180deg,#f8f7f1,#fff);overflow:hidden}
+#log{max-height:52vh;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.bubble{font-size:13px;line-height:1.65;max-width:86%;padding:10px 14px;border-radius:16px;word-break:break-word}
+.bubble.me{align-self:flex-end;background:var(--green,#103e31);color:#fff;border-bottom-right-radius:4px}
+.bubble.ai{align-self:flex-start;background:#fff;border:1px solid var(--line,#d9dfd5);border-bottom-left-radius:4px;box-shadow:0 2px 8px rgba(16,62,49,.05)}
+.bubble .md-list{margin:6px 0;padding-left:18px}
+.bubble .md-list li{margin:2px 0}
+.bubble p{margin:4px 0}
+.bubble .md-h{display:block;margin:6px 0 2px;color:var(--green,#103e31)}
+.bubble .md-link{color:var(--brass,#966734);text-decoration:underline;word-break:break-all}
+.bubble code{font-size:12px;background:#eef3ef;border-radius:5px;padding:1px 5px}
+.chat-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chat-panel-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line,#d9dfd5);background:#fff}
+.chat-panel-head .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--green,#103e31);color:#fff;font-weight:700}
+.chat-panel-head h2{margin:0;font-size:15px;font-family:var(--song,serif)}
+.chat-panel-head small{color:var(--muted,#5b6d63)}
+.chat-input{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line,#d9dfd5);background:#fff;align-items:flex-end}
+.chat-input textarea{flex:1;resize:vertical;min-height:42px;border:1px solid var(--line,#d9dfd5);border-radius:12px;padding:9px 11px;font:inherit;background:#fbfbf8}
+.chat-input textarea:focus{outline:2px solid rgba(16,62,49,.22);border-color:var(--green,#103e31)}
+.bubble-sources{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line,#d9dfd5);font-size:11px;color:var(--muted,#5b6d63)}
+/* 折叠与滚动 */
+.care-panel{border:1px solid var(--line,#d9dfd5);border-radius:16px;background:#fff;padding:14px 16px;margin-bottom:12px}
+.care-panel h2{margin:0 0 4px;font-size:16px;font-family:var(--song,serif);color:var(--green,#103e31)}
+.care-row{border-bottom:1px dashed var(--line,#d9dfd5);padding:8px 0}
+.care-row:last-child{border-bottom:0}
+.care-row h3{margin:0 0 2px;font-size:13px}
+.care-row h3 small{font-weight:400;color:var(--brass,#966734);font-size:11px}
+.care-row p{margin:0;font-size:12px;color:var(--muted,#5b6d63)}
+/* 输入校验 */
+.field-tip{display:block;margin-top:4px;font-size:11px;color:#b04a34;line-height:1.4}
+.field-tip.ok{color:#1d6b52}
+input:invalid{border-color:#d38a7a}
+.sms-row{display:flex;gap:8px;align-items:center}
+.sms-row input{flex:1;min-width:0}
+.sms-row button{white-space:nowrap}
+/* 顶栏消息铃铛 */
+.bell{position:relative;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid var(--line,#d9dfd5);background:#fff;color:var(--green,#103e31);cursor:pointer;font-size:17px}
+.bell:hover{background:#f1f6f2}
+.bell .badge{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#c0392b;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
+/* 待办/消息可点击 */
+.notify-item{cursor:pointer;transition:background .16s ease,border-color .16s ease}
+.notify-item:hover{background:#f4f8f4;border-color:#b9cbbd}
+.notify-item .notify-go{font-size:11px;color:var(--brass,#966734);white-space:nowrap}
+.notify-item.read{opacity:.62}
+/* 管理员版面重设计 */
+.admin-shell{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start;margin-top:10px}
+.admin-side{position:sticky;top:12px;border:1px solid var(--line,#d9dfd5);border-radius:16px;background:#fff;padding:10px;display:flex;flex-direction:column;gap:4px}
+.admin-side button{border:0;background:transparent;border-radius:10px;padding:9px 11px;text-align:left;font:inherit;font-size:13px;color:#3f4f47;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.admin-side button.on,.admin-side button:hover{background:#edf4ef;color:var(--green,#103e31);font-weight:700}
+.admin-side button .cnt{background:#c0392b;color:#fff;border-radius:99px;font-size:10px;padding:1px 6px}
+.admin-main{min-width:0;display:flex;flex-direction:column;gap:14px}
+.admin-card{border:1px solid var(--line,#d9dfd5);border-radius:16px;background:#fff;padding:14px 16px;box-shadow:0 2px 10px rgba(16,62,49,.04)}
+.admin-card > h2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px;font-size:16px;font-family:var(--song,serif);color:var(--green,#103e31)}
+.admin-card .sub{font-size:12px;color:var(--muted,#5b6d63);font-weight:400}
+.admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.admin-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.admin-quick button{border:1px solid var(--line,#d9dfd5);background:#fbfcf9;border-radius:12px;padding:12px;text-align:left;cursor:pointer;font:inherit;color:#2c3a33}
+.admin-quick button strong{display:block;font-size:13px;margin-bottom:2px;color:var(--green,#103e31)}
+.admin-quick button small{color:var(--muted,#5b6d63);font-size:11px}
+.admin-quick button:hover{border-color:#9fb6a5;background:#f3f8f4}
+@media(max-width:760px){.admin-shell{grid-template-columns:1fr}.admin-side{position:static;flex-direction:row;overflow-x:auto;white-space:nowrap}.admin-side button{display:inline-flex}}
+/* 移动端 */
+@media(max-width:620px){
+  #log{max-height:60vh;padding:10px}
+  .bubble{max-width:92%}
+  .report-grid.echarts-grid{grid-template-columns:1fr}
+  .promo-strip{grid-template-columns:repeat(2,1fr)}
+}

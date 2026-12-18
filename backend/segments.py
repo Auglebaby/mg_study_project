@@ -1,7 +1,4 @@
 from collections import Counter
-def _mode(vs):
-    counts=Counter(vs)
-    return min(counts,key=lambda k:(-counts[k],k))
 def _assign(xs, centers):
     groups=[[] for _ in centers]
     for i,x in enumerate(xs):
@@ -11,8 +8,14 @@ def _assign(xs, centers):
 def segments(rows):
     if not rows:
         return []
-    xs=[r[:3] for r in rows]
-    uniq=sorted(set(xs))
+    weights=Counter()
+    wins=Counter()
+    for a,b,c,won in rows:
+        key=(a,b,c)
+        weights[key]+=1
+        wins[key]+=won
+    uniq=sorted(weights)
+    xs=uniq
     k=min(3,len(uniq))
     centers=[uniq[0]]
     while len(centers)<k:
@@ -24,7 +27,11 @@ def segments(rows):
         for g in groups:
             if not g:
                 continue
-            c=tuple(_mode([xs[i][d] for i in g]) for d in range(3))
+            modes=[Counter() for _ in range(3)]
+            for i in g:
+                for d,field in enumerate(xs[i]):
+                    modes[d][field]+=weights[xs[i]]
+            c=tuple(min(freq,key=lambda value:(-freq[value],value)) for freq in modes)
             if c not in new:
                 new.append(c)
         if new==centers:
@@ -35,5 +42,5 @@ def segments(rows):
     for j,g in enumerate(groups):
         if g:
             c=centers[j]
-            ans.append((c[0],c[1],c[2],len(g),sum(rows[i][3] for i in g)))
+            ans.append((c[0],c[1],c[2],sum(weights[xs[i]] for i in g),sum(wins[xs[i]] for i in g)))
     return sorted(ans,key=lambda g:g[:3])

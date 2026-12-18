@@ -14,7 +14,9 @@ def operate(c,u,r,op,d):
         time=field(d,'time',5) if d.get('time') else '待确认'
         require(time=='待确认' or re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d',time),'活动时间无效')
         location=mask(field(d,'location',100)) if d.get('location') else '详见活动说明'
-        return {'id':put(c,13,u,'开放',dict(title=mask(field(d,'title')),due=due,detail=mask(field(d,'detail')),cap=int(cap),joined=0,time=time,location=location,mode='站内报名'))}
+        image=field(d,'image',20) if 'image' in d else 'open'
+        require(image in ('open','lecture','lab'),'请选择活动宣传图')
+        return {'id':put(c,13,u,'开放',dict(title=mask(field(d,'title')),due=due,detail=mask(field(d,'detail')),cap=int(cap),joined=0,time=time,location=location,mode='站内报名',image=image))}
     if op=='book':
         allowed(r,CLIENT);a=must(c,13,rid,['开放'])
         require(a['joined']<a['cap'] and a['due']>=day(),'报名已结束或满员',409)
@@ -26,7 +28,7 @@ def operate(c,u,r,op,d):
         change(c,14,x,'已取消');change(c,13,a,d={'joined':max(a['joined']-1,0)})
         c.execute('UPDATE event_registration SET refkey=NULL WHERE rid=%s',(rid,));return
     if op=='order':
-        allowed(r,CLIENT|LEADS);group=field(d,'group')
+        allowed(r,CLIENT|(LEADS-{'admin'}));group=field(d,'group')
         require(group in STEPS,'未知业务')
         who=field(d,'student') if r in LEADS else u
         require(persona(c,who) in CLIENT,'请核对办理账号')
@@ -105,8 +107,10 @@ def report(c,u,r,d):
     base=counts(leads);old=counts(prev,shift(end));year=counts(lead_range(lastyear(start),lastyear(end)),lastyear(end))
     line=[['来源或负责人','新增','签约','流失','签约率'],['本期',*base],['上期',*old],['上年同期',*year],['环比增减',*[base[i]-old[i] for i in range(3)],'—'],['同比增减',*[base[i]-year[i] for i in range(3)],'—']]
     for fieldname,group in [('channel','渠道'),('owner','顾问')]:
-        for v in sorted(set(a[fieldname] for a in leads)):
-            line.append([group+' · '+v,*counts([x for x in leads if x[fieldname]==v])])
+        buckets={}
+        for lead in leads:buckets.setdefault(lead[fieldname],[]).append(lead)
+        for v in sorted(buckets):
+            line.append([group+' · '+v,*counts(buckets[v])])
     work=between(23,['已提交']) if needs_work else []
     complaints=[x for x in between(21) if x['state']!='已归档'] if needs_feedback else []
     mood=between(19) if needs_mood else []

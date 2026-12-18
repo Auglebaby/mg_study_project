@@ -24,6 +24,7 @@ def seed():
         for role,title in ROLES.items():
             ensure(c,1,role,'admin','有效',dict(role=role,title=title))
             if role!='guest' and (env('ENV') not in ('production','preproduction') or role=='admin'):ensure(c,2,role,role,'启用',dict(role=role,title=title,team='学员服务' if role=='care' else '客户咨询' if role=='staff' else title,contact='站内联系',special='国际教育、实体教育' if role=='staff' else '智慧教育、素质教育'))
+        if env('ENV')=='production':return
         for name,focus in [('双元制','国际升学与双元培养'),('智能装备','智慧教育与实训设备'),('课后服务','校区与课后课程'),('研学服务','研学活动与行程'),('科技赛事','科技竞赛与报名')]:
             name+='事业部'
             ensure(c,3,name,'admin','有效',{'title':name,'detail':focus})
@@ -55,12 +56,16 @@ def task(c,u,title,rid,due=None):
     return put(c,25,u,'待办',dict(title=title,target=rid,due=due or day()))
 STUDENT_TABLES=(16,17,21,22,30)
 def assigned(c,u,r,records):
-    if env('ENV') not in ('production','preproduction') or r!='care':return records
-    users={x['owner'] for x in rows(c,2,state='启用',limit=None) if x.get('role')=='student' and x.get('teacher')==u}
-    return [x for x in records if x['owner'] in users or x['owner']==u or x.get('handler')==u]
+    if r!='care' or not records:return records
+    students={x['owner']:x.get('teacher','care') for x in rows(c,2,limit=None) if x.get('role')=='student'}
+    return [x for x in records if x['owner']==u or students.get(x['owner'])==u
+            or (x['owner'] not in students and x.get('handler')==u)]
 
 def teacher_access(c,u,r,owner):
-    require(assigned(c,u,r,[dict(owner=owner)]),'仅可处理本人负责的学员',403)
+    if r!='care':return
+    student=fetch(c,2,ref=owner)
+    require(student and student['role']=='student' and student['state']=='启用' and
+            student.get('teacher','care')==u,'仅可处理本人负责的学员',403)
 
 def recipient(c,role):
     if env('ENV') not in ('production','preproduction'):return role
@@ -158,6 +163,7 @@ def service(c,u,r,op,d):
     if op in ('leave','complaint','mood','daily','task'):
         allowed(r,{'student'} if op in ('leave','mood') else EMP if op in ('daily','task') else EMP|CLIENT)
         i={'leave':17,'complaint':21,'mood':19,'daily':23,'task':25}[op]
+        if i==21 and d.get('student'):require(r!='admin','管理员不能代交学生反馈',403)
         info={'detail':mask(field(d,'detail',1800)),'title':mask(str(d.get('title') or {'leave':'请假','complaint':'意见反馈','mood':'心情记录','daily':'工作日报','task':'工作提醒'}[op])[:80])}
         from backend.insights import support,category
         if i==19:
@@ -186,6 +192,7 @@ def service(c,u,r,op,d):
         return {'id':x}
     if op=='approve':
         allowed(r,CARE);x=must(c,17,rid,['待审批'])
+        teacher_access(c,u,r,x['owner'])
         require(r in BOSS or x.get('teacher','care')==u,'请由对应辅导老师审批',403)
         state=field(d,'status');require(state in ('批准','驳回'),'审批结论无效')
         change(c,17,x,state,dict(reply=mask(field(d,'detail'))));notify(c,x['owner'],'请假已'+state,rid);outbox(c,'OA',rid,state)

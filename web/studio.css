@@ -1,0 +1,95 @@
+/* Shared navigation, editorial home and staff workspace */
+:root{--pine:#103d32;--mist:#edf2ed;--edge:#d6dfd5}
+:focus-visible{outline:3px solid #bd791d;outline-offset:3px}
+.nav-group{display:none}
+nav .current{font-weight:700}
+body:not(.desk) .hero{border-radius:6px;min-height:clamp(490px,40vw,660px)}
+.hero .over{display:flex;gap:14px;align-items:center}
+.hero .over i{margin:0;width:36px}
+.hero h1{font-weight:500;letter-spacing:.045em;margin:22px 0 14px}
+.hero p{line-height:1.9;max-width:28em;text-wrap:balance}
+.hero:after{background:linear-gradient(90deg,#071f18e0,#0e352b88 38%,transparent 74%),linear-gradient(0deg,#10271c70,transparent 30%)}
+.hero button{border-radius:5px;transition:background .2s,transform .2s}
+.hero button:hover{transform:translateY(-2px)}
+.hero .glass{backdrop-filter:blur(10px)}
+.edition{display:flex;align-items:center;gap:14px;font-weight:400}
+.edition:before{content:"";height:1px;width:52px;background:#e7c890}
+.paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid #cbd6ca;padding:26px 0}
+.paths button{gap:18px;min-width:0;display:flex;align-items:center;text-align:left;line-height:1.6;border-radius:0;padding:4px 8%;font-size:16px;white-space:normal}
+.paths button+button{border-left:1px solid #cbd6ca}
+.paths button:first-child{padding-left:1.5%}
+.paths button:last-child{padding-right:1.5%}
+.paths svg{width:34px;flex:none;stroke:#9b723c}
+.paths span{display:block;font-size:13px;color:#53685d;font-weight:400;margin-top:2px}
+.paths b{margin-left:auto;font:400 22px Georgia;transition:transform .22s}
+.paths button:hover b{transform:translateX(4px)}
+.paths button:hover{background:#e9efe5}
+.program{content-visibility:auto;contain-intrinsic-size:auto 430px}
+.program .info p:empty{display:none}
+.program h3{line-height:1.4}
+.program .photo{transition:filter .3s}
+.program .info{display:flex;flex-direction:column;flex:1}
+.program .info .actions{margin-top:auto;padding-top:12px}
+.program{display:flex;flex-direction:column;border:1px solid #e2e6dd;box-shadow:none;border-radius:7px}
+body.desk{background:#f4f6f3;display:flow-root}
+.desk main>section,.desk main .split>section,.desk article{box-shadow:none}
+.desk section{border-radius:10px}
+.desk .intro .over{letter-spacing:.12em}
+.desk .intro h1{font-weight:650}
+.desk button{border-radius:6px}
+.desk .intro{margin-bottom:22px}
+.desk .intro:has(.over){border-bottom:1px solid var(--edge);padding-bottom:20px}
+.desk .intro .minor{background:transparent;border-color:#b9c9bf}
+@media screen and (min-width:1101px){
+ body.desk{padding-left:222px}
+ .desk header{position:fixed;inset:0 auto 0 0;width:222px;background:linear-gradient(170deg,#123f34,#0c322b);border:0;color:white}
+ .desk .bar{width:100%;height:100%;flex-direction:column;align-items:stretch;padding:0 15px;gap:0}
+ .desk .bar .brand{color:#faf6e8;display:flex;gap:9px;flex:none;justify-content:flex-start;margin:0 9px;min-height:85px;font-size:23px;border-bottom:1px solid #ffffff21}
+ .desk .bar nav{display:flex;position:static;flex:1;min-height:0;justify-content:flex-start;align-items:stretch;flex-direction:column;flex-wrap:nowrap;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#548072 transparent;gap:2px;padding:7px 0 15px;background:none;box-shadow:none}
+ .desk .bar nav button,.desk .bar .access button:first-child{display:flex;align-items:center;justify-content:flex-start;gap:12px;flex:none;min-height:37px;padding:6px 14px;color:#edf3ec;background:transparent;font-size:14px;font-weight:400;letter-spacing:.035em;border:0}
+ .desk nav button:before{content:"";width:5px;height:5px;border:1px solid #9ab7a9;border-radius:50%}
+ .desk .bar nav .current:before{background:#fed890;border-color:#fed890}
+ .desk .bar nav button:hover,.desk .bar .access button:hover{background:#ffffff12}
+ .desk .bar nav button.current{background:#ffffff1e;color:#ffe2ac;font-weight:bold}
+ .desk .bar nav button.current:after{content:"›";font-size:18px;line-height:1;margin-left:auto}
+ .desk .nav-group{display:flex;align-items:center;gap:12px;margin:19px 14px 7px;color:#a9c8b8;font-size:11px;letter-spacing:.18em;flex:none}
+ .nav-group:after{content:"";background:#ffffff21;height:1px;flex:1}
+ .desk .access{flex:none;border-top:1px solid #ffffff21;padding:12px 0}
+ .desk .bar .access button:first-child{width:100%;justify-content:center;color:#dce5d9}
+ .desk main,.desk footer{width:min(92%,1380px)}
+ .desk .intro{margin-top:34px}
+ body:not(.desk) .bar{min-height:84px}
+ body:not(.desk) .bar nav{gap:1px}
+ body:not(.desk) nav button{padding:9px clamp(6px,.84vw,16px);font-size:14px}
+}
+@media(max-width:1100px){
+ header{border-bottom:1px solid var(--edge)}
+ .bar nav.open{border-radius:0 0 14px 14px;gap:5px}
+ .bar nav.open button{text-align:left;background:#eff1eb}
+ .bar nav.open .current{background:var(--pine);color:white}
+ .paths button{gap:12px;padding:0 5%}
+ .paths span{font-size:12px}
+ .paths b{display:none}
+ .paths svg{width:26px}
+}
+@media(max-width:760px){
+ body:not(.desk) .hero{margin:0 -4.95%;padding:8% 7% 11%;align-items:flex-end;border-radius:0;min-height:clamp(420px,68svh,580px)}
+ .hero:before{background-position:69% 50%}
+ .hero:after{background:linear-gradient(0deg,#06281fde 3%,#07281faf 36%,transparent 81%)}
+ .hero h1{font-size:clamp(30px,9.1vw,51px);margin:10px 0 9px}
+ .hero p{font-size:14px;margin-bottom:19px;max-width:20em;text-wrap:pretty}
+ .hero button{padding:10px clamp(9px,3vw,16px);font-size:clamp(13px,3.7vw,16px);min-height:46px}
+ .hero .actions{gap:8px}
+ .edition,.paths span{display:none}
+ .paths{padding:18px 0}
+ .paths button,.paths button:first-child,.paths button:last-child{flex-direction:column;align-items:center;gap:6px;font-size:14px;padding:0 2px}
+ .paths svg{width:24px}
+ .paths+.intro{margin-top:25px}
+ .paths+.intro h2{font-size:26px}
+ .countries{gap:6px}
+ .desk .intro{margin:20px 0 15px}
+ .desk .intro:has(.over){padding-bottom:15px}
+ .desk .intro .over{font-size:11px}
+ input:not([type=checkbox]),select,textarea{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){.paths button:hover b,.hero button:hover{transform:none}}
