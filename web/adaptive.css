@@ -1,0 +1,41 @@
+
+/* Small screens keep forms and controls reachable without clipping content. */
+.h565{max-width:42rem;margin:auto}
+.doc65{padding:12px 0;border-bottom:1px solid var(--line)}
+.doc65 p,details p{margin:6px 0}
+summary{cursor:pointer;padding:10px 0;color:var(--brass)}
+article>div,.pair>*,.split>*,section,form,label,.actions,.intro>*,.plan,details,.access{min-width:0;max-width:100%}
+article,dialog,details,main,button,footer{overflow-wrap:anywhere}
+dialog{max-width:calc(100vw - 24px);max-height:88dvh;overflow:auto;overscroll-behavior:contain}
+input,textarea,select{max-width:100%;min-width:0}
+.table{max-width:100%;overflow:auto}
+@media(max-width:1100px){
+ .bar nav.open{max-height:calc(100dvh - 84px);overflow:auto;overscroll-behavior:contain;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+ nav.open button,.desk nav.open button,button,input:not([type=checkbox]),select,summary{min-height:44px}
+ input,textarea,select{font-size:16px}
+ .bar nav.open button{padding:6px 8px}
+}
+@media(max-width:760px){
+ article,.pair,.split,.chat,.comparison .pair{display:grid;grid-template-columns:minmax(0,1fr)}
+ article>.actions:empty{display:none}
+ article>.actions{justify-content:flex-start}
+ .intro,.bar,.actions{flex-wrap:wrap}
+ .intro{gap:10px}
+ .access{gap:3px;margin-left:auto}
+ .access button{padding:7px 9px;font-size:13px}
+ .brand strong{white-space:nowrap}
+ .bar .brand{padding:0}
+ .doc65{display:block}
+ dialog{padding:18px}
+ .actions button{white-space:normal}
+ .metric{grid-template-columns:minmax(64px,1fr) minmax(36px,1fr) auto}
+ .metric meter{width:100%;min-width:0}
+ footer{padding-bottom:max(32px,env(safe-area-inset-bottom))}
+}
+@media(max-width:390px){
+ .bar .brand svg{width:30px}
+ .bar .brand strong{font-size:18px}
+ .access button{padding-inline:6px}
+ .intro h1{font-size:26px}
+ .sales-kpis{grid-template-columns:minmax(0,1fr)}
+}

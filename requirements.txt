@@ -1,0 +1,10 @@
+fastapi==0.162.5
+uvicorn==0.54.0
+PyMySQL==1.2.4
+openpyxl==3.1.5
+minio==7.2.15
+redis==5.2.1
+pypdf==5.9.0
+defusedxml==0.7.1
+pillow==11.3.0
+cryptography==46.0.3

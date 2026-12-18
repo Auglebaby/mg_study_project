@@ -1,0 +1,187 @@
+
+UNIT
+test_blocklist (tests.policy_test.Policy) ... ok
+test_context_reset (tests.policy_test.Policy) ... ok
+test_cookie (tests.policy_test.Policy) ... ok
+test_deployment (tests.policy_test.Policy) ... ok
+test_dual_review (tests.policy_test.Policy) ... ok
+test_evidence (tests.policy_test.Policy) ... ok
+test_external_rows (tests.policy_test.Policy) ... ok
+test_forget (tests.policy_test.Policy) ... ok
+test_knowledge_bounds (tests.policy_test.Policy) ... ok
+test_memory (tests.policy_test.Policy) ... ok
+test_risk_before_marketing (tests.policy_test.Policy) ... ok
+test_routes (tests.policy_test.Policy) ... ok
+test_schema (tests.policy_test.Policy) ... ok
+test_trial_fence (tests.policy_test.Policy) ... ok
+test_invalid (tests.period_test.TestClosedPeriod) ... ok
+test_leap_day (tests.period_test.TestClosedPeriod) ... ok
+test_monday_cross_year (tests.period_test.TestClosedPeriod) ... ok
+test_sunday (tests.period_test.TestClosedPeriod) ... ok
+test_all_same (tests.segments_test.TestSegments) ... ok
+test_count_conservation (tests.segments_test.TestSegments) ... ok
+test_empty (tests.segments_test.TestSegments) ... ok
+test_empty (tests.gate_test.Deployment) ... ok
+test_environment_boundaries (tests.gate_test.Deployment) ... ok
+test_fixture_balance (tests.gate_test.Deployment) ... ok
+test_backlog_threshold (tests.reliability_test.Reliability) ... ok
+test_disabled_and_expired (tests.reliability_test.Reliability) ... ok
+test_parallel (tests.reliability_test.Reliability) ... ok
+test_signoff_stale (tests.reliability_test.Reliability) ... ok
+test_timed_delivery (tests.reliability_test.Reliability) ... ok
+Ran 29 tests in 0.626s
+OK
+
+PRIVATE
+test_advisor_and_permission_scope (tests.limits_test.Limits) ... ok
+test_batch_query_count (tests.limits_test.Limits) ... ok
+test_claim_race (tests.limits_test.Limits) ... ok
+test_distribution (tests.limits_test.Limits) ... ok
+test_duplicate_request_id (tests.limits_test.Limits) ... ok
+test_extreme_dates (tests.limits_test.Limits) ... ok
+test_failed_object_write_rolls_back (tests.limits_test.Limits) ... ok
+test_input_types (tests.limits_test.Limits) ... ok
+test_invalid_date_window (tests.limits_test.Limits) ... ok
+test_last_page_and_ownership (tests.limits_test.Limits) ... ok
+test_malformed_binary (tests.limits_test.Limits) ... ok
+test_rating_out_of_bounds (tests.limits_test.Limits) ... ok
+test_repeated_handoff (tests.limits_test.Limits) ... ok
+test_session_limit_isolation (tests.limits_test.Limits) ... ok
+test_stale_write_and_pool_recovery (tests.limits_test.Limits) ... ok
+test_static_revalidation (tests.limits_test.Limits) ... ok
+test_tables (tests.limits_test.Limits) ... ok
+test_toctou_and_out_of_order (tests.limits_test.Limits) ... ok
+test_unauthorized_and_no_raw (tests.limits_test.Limits) ... ok
+test_unconfigured_media (tests.limits_test.Limits) ... ok
+test_upload_size (tests.limits_test.Limits) ... ok
+test_weekly_reads_only_work (tests.limits_test.Limits) ... ok
+test_weights_minimum_and_missing_link (tests.limits_test.Limits) ... ok
+test_01_storage (tests.verify.Integration) ... ok
+test_02_boundary (tests.verify.Integration) ... ok
+test_03_files (tests.verify.Integration) ... invalid pdf header: b'bad'
+test_04_claim (tests.verify.Integration) ... ok
+test_05_care (tests.verify.Integration) ... ok
+test_06_chat (tests.verify.Integration) ... ok
+test_07_events (tests.verify.Integration) ... ok
+test_08_fulfilment (tests.verify.Integration) ... ok
+test_09_knowledge (tests.verify.Integration) ... ok
+test_10_drafts (tests.verify.Integration) ... ok
+test_11_personal (tests.verify.Integration) ... ok
+test_12_model_fallback (tests.verify.Integration) ... ok
+test_13_explicit_consent (tests.verify.Integration) ... ok
+test_14_connector_contracts (tests.verify.Integration) ... ok
+test_15_hidden_data_and_scope (tests.verify.Integration) ... ok
+test_16_report_isolation (tests.verify.Integration) ... ok
+test_17_week_periods (tests.verify.Integration) ... ok
+test_access (tests.acceptance65.Features) ... ok
+test_analysis (tests.acceptance65.Features) ... ok
+test_catalogue (tests.acceptance65.Features) ... ok
+test_checkin (tests.acceptance65.Features) ... ok
+test_evaluation (tests.acceptance65.Features) ... ok
+test_lease (tests.acceptance65.Features) ... ok
+test_known_otp (tests.acceptance65.Formula) ... ok
+test_rounding (tests.acceptance65.Formula) ... ok
+Ran 48 tests in 20.402s
+OK
+Regression 4 {'passed': 100.0, 'handoff': 100.0, 'cited': 100.0, 'unverified': 0.0} revision fb7c692eb411900afa967ffdc4ec71acd9390239c78eb15d45c94fe7c0b35d91
+
+EDGE
+test_c2_tracks (__main__.run_copy.<locals>.Extra) ... ok
+test_c3_knowledge (__main__.run_copy.<locals>.Extra) ... ok
+test_c3_signup (__main__.run_copy.<locals>.Extra) ... ok
+test_c45_assigned (__main__.run_copy.<locals>.Extra) ... ok
+test_c4_structured (__main__.run_copy.<locals>.Extra) ... ok
+test_c5_refresh (__main__.run_copy.<locals>.Extra) ... ok
+test_c6_indicators (__main__.run_copy.<locals>.Extra) ... ok
+test_cache (__main__.run_copy.<locals>.Extra) ... ok
+test_demo_isolation (__main__.run_copy.<locals>.Extra) ... ok
+test_knowledge (__main__.run_copy.<locals>.Extra) ... ok
+test_mood_threshold_and_late (__main__.run_copy.<locals>.Extra) ... ok
+test_roles (__main__.run_copy.<locals>.Extra) ... ok
+test_routes (__main__.run_copy.<locals>.Extra) ... ok
+test_schedule (__main__.run_copy.<locals>.Extra) ... ok
+test_weight_query (__main__.run_copy.<locals>.Extra) ... ok
+test_windows_media (__main__.run_copy.<locals>.Extra) ... ok
+test_world (__main__.run_copy.<locals>.Extra) ... ok
+test_02_boundary (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_03_files (__main__.run_copy.<locals>.DemoIntegration) ... invalid pdf header: b'bad'
+test_04_claim (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_05_care (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_06_chat (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_07_events (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_08_fulfilment (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_09_knowledge (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_10_drafts (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_11_personal (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_13_explicit_consent (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_15_hidden_data_and_scope (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_16_report_isolation (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_17_week_periods (__main__.run_copy.<locals>.DemoIntegration) ... ok
+test_access (tests.acceptance65.Features) ... ok
+test_analysis (tests.acceptance65.Features) ... ok
+test_catalogue (tests.acceptance65.Features) ... ok
+test_checkin (tests.acceptance65.Features) ... ok
+test_evaluation (tests.acceptance65.Features) ... ok
+test_lease (tests.acceptance65.Features) ... ok
+test_known_otp (tests.acceptance65.Formula) ... ok
+test_rounding (tests.acceptance65.Formula) ... ok
+Ran 39 tests in 25.650s
+OK
+mobile guest 8 home,catalog,assess,events,chat,inbox,offers,wechat
+PASS mobile check-in, once per cycle, opt out/in
+mobile student 13 home,catalog,assess,events,chat,orders,study,help,inbox,offers,applications,security,wechat
+mobile parent 12 home,catalog,assess,events,chat,orders,help,inbox,offers,applications,security,wechat
+mobile school 11 home,catalog,assess,events,chat,orders,help,inbox,offers,security,wechat
+mobile care 13 inbox,chat,daily,team,study,help,orders,events,catalog,offers,applications,security,wechat
+mobile staff 13 inbox,chat,assess,leads,daily,team,help,orders,events,catalog,offers,security,wechat
+mobile finance 11 inbox,chat,daily,team,help,orders,events,catalog,offers,security,wechat
+mobile manager 19 inbox,chat,assess,leads,daily,team,study,help,orders,events,reports,catalog,offers,applications,cohort,evaluation,ops,security,wechat
+mobile admin 20 inbox,chat,assess,leads,daily,team,study,help,orders,events,reports,admin,catalog,offers,applications,cohort,evaluation,ops,security,wechat
+matrix 21 pages 120 role/routes 320/390/768/1366 480 checks 23 forms
+checking all 25 pages
+Structured draft passed
+Independent customer drafts passed
+Country filter and prefill passed
+staff 10 routes passed
+Mobile inline booking passed
+student 6 routes passed
+manager 2 routes passed
+admin 1 routes passed
+care 2 routes passed
+finance 1 routes passed
+Regression 9 {'passed': 100.0, 'handoff': 100.0, 'cited': 100.0, 'unverified': 0.0} revision 45382d06a2e56058b9f9321a8cace47d8d43bb0c2cc11e7bc9c9e15a11870a1b
+
+HTTPS
+PASS TLS, secure cookie, origin, anonymous FAQ, role gate and simulated login isolation
+PASS administrator MFA and replay rejection
+PASS approved destination workflow, public visibility, withdrawal, assessment and chat
+PASS reassignment invalidated old session before export and report view
+PASS password login, logout, staff/learner and two assigned teachers, feedback and academic access
+PASS 12 workers / 60 guest sessions / 120 HTTPS requests / base+chat p50 327.9 ms, p95 430.5 ms, max 445.8 ms
+PASS missing media service has explicit error, per-session throttle
+
+WORLD
+PASS added 400 / 400 related applicants / 120 formal clients / 8 programmes / 8 events / no FK / idempotent
+
+PERF
+PASS leads 403 pages 9
+PASS pool 0 pages 1
+PASS follow 401 pages 9
+PASS customers 121 pages 3
+PASS synthetic exclusion
+full refresh P95 ms 34.947 SQL 4
+read snapshot P95 ms 5.212 SQL 1
+CRM page 6 P95 ms 8.835 SQL 2
+
+RESTORE
+PASS encrypted archive, wrong key, tamper, independent MinIO restore 11 files
+PASS Weaviate rebuild, recall, rollback 14 published records
+PASS effective column metadata identical, DDL charset declarations normalized, data rows byte-identical
+PASS MySQL logical restore to isolated instance, 75 tables, 2496095 bytes, restore + verify 2.13s, SHA256 391d6e61ecc3ab3ecbc169fb0c663ee16dc6b40af99f74b7598ebb2defa9401c
+
+PRE_RESTORE
+PASS empty rebuild did not replace the active index
+PASS encrypted archive, wrong key, tamper, independent MinIO restore 1 files
+PASS Weaviate rebuild, recall, rollback 1 published records
+PASS effective column metadata identical, DDL charset declarations normalized, data rows byte-identical
+PASS MySQL logical restore to isolated instance, 75 tables, 86481 bytes, restore + verify 3.31s, SHA256 7a4ce0daa569d797481236110a818741039db349ec8933ec0d6fbbe2052ac694

@@ -1,0 +1,51 @@
+name: Local contracts
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MX_CONFIG: .env.trial
+      MX_DB_PORT: "23965"
+      PYTHONUTF8: "1"
+      COMPOSE_PROJECT_NAME: mx_context_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Frontend checks
+        run: |
+          node --check web/app.js
+          node --check web/extension.js
+          node --check tests/mobile65.cjs
+          node --check web/visit.js
+          node tests/check-ui.cjs
+          node tests/check-visit.cjs
+          node tests/check-invite.cjs
+          node tests/check-style.cjs
+      - name: Verify isolation and contracts
+        run: |
+          if git ls-files | grep -Eq '(^|/)\.env($|\.)'; then exit 1; fi
+          python -m pip install -r requirements.txt
+          python -B -m ops.init_env .env.trial
+          python -B -m unittest -v tests.policy_test tests.period_test tests.segments_test tests.gate_test tests.reliability_test
+          python -B -m tests.demo_test
+      - name: Exercise disposable services
+        run: |
+          docker compose --env-file .env.trial -f ops/qa-compose.yaml up -d
+          python -B -c 'from ops import launch; launch.ready()'
+          python -B -m uvicorn backend.server:app --host 127.0.0.1 --port 18779 --no-access-log &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 120 --retry-delay 1 --retry-connrefused --max-time 5 -fsS http://127.0.0.1:18779/ >/dev/null
+          python -B -m unittest -v tests.limits_test tests.verify tests.acceptance65
+      - if: always() && hashFiles('.env.trial') != ''
+        run: docker compose --env-file .env.trial -f ops/qa-compose.yaml down -v

@@ -1,0 +1,45 @@
+services:
+  database:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: mxedu
+      MYSQL_USER: mxsvc
+      MYSQL_PASSWORD: ${MX_DB_KEY:?}
+      MYSQL_ROOT_PASSWORD: ${MX_ROOT_KEY:?}
+    ports: ["127.0.0.1:23965:3306"]
+    tmpfs:
+      - /var/lib/mysql:size=750m
+    command: ["--skip-log-bin","--innodb-flush-log-at-trx-commit=2","--innodb-buffer-pool-size=48M","--innodb-redo-log-capacity=32M","--performance-schema=OFF"]
+  sessions:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${MX_CACHE_KEY:?}", "--appendonly", "yes"]
+    ports: ["127.0.0.1:23962:6379"]
+    volumes: ["cache:/data"]
+  vectors:
+    image: m.daocloud.io/cr.weaviate.io/semitechnologies/weaviate:1.39.13
+    environment:
+      CLUSTER_HOSTNAME: mxnode
+      PERSISTENCE_DATA_PATH: /var/lib/weaviate
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "false"
+      AUTHENTICATION_APIKEY_ENABLED: "true"
+      AUTHENTICATION_APIKEY_ALLOWED_KEYS: ${MX_VECTOR_KEY:?}
+      AUTHENTICATION_APIKEY_USERS: mxindex
+      AUTHORIZATION_ADMINLIST_ENABLED: "true"
+      AUTHORIZATION_ADMINLIST_USERS: mxindex
+      DEFAULT_VECTORIZER_MODULE: none
+      DISABLE_TELEMETRY: "true"
+      ENABLE_API_BASED_MODULES: "false"
+    ports: ["127.0.0.1:23963:8080"]
+    volumes: ["index:/var/lib/weaviate"]
+  objects:
+    image: minio/minio:latest
+    command: ["server","/data"]
+    environment:
+      MINIO_ROOT_USER: mxobjects
+      MINIO_ROOT_PASSWORD: ${MX_STORE_KEY:?}
+    ports: ["127.0.0.1:23964:9000"]
+    volumes: ["media:/data"]
+volumes:
+  cache:
+  index:
+  media:
