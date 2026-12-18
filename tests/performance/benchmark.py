@@ -1,20 +1,10 @@
 """Synthetic fixtures and API timings. Dedicated, isolated trial containers only."""
-import sys,time,math,statistics
+import sys,time
 from tests.integration import verify
 from backend.storage import *
 from backend.intake import assessment
 from base64 import b64encode
-def summarize(samples):
-    if not samples:
-        raise ValueError("samples must be non-empty")
-    if any(not math.isfinite(x) or x <= 0 for x in samples):
-        raise ValueError("samples must be finite positive numbers")
-    s=sorted(samples)
-    n=len(s)
-    mid=n//2
-    median=s[mid] if n%2 else (s[mid-1]+s[mid])/2
-    p95=s[(95*n+99)//100-1]
-    return {"n":n,"median_ms":median,"p95_ms":p95}
+from tests.performance.metrics import summarize
 
 def require_trial():
     if env('DB_PORT')!='23965' or any(env(key) for key in ['MODELS','ASR','TTS','OCR','NOTIFY','SIS','CRM','ERP','EMBED','OA','POLICY']):

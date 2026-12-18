@@ -1,5 +1,5 @@
 from backend.dialogue import *
-from backend import checkin
+from backend import checkin, avatar
 from backend import evaluation
 from backend import identity
 from backend import dispatch
@@ -150,15 +150,22 @@ def security_headers(request,headers,status):
     headers['X-Content-Type-Options']='nosniff'
     headers['Referrer-Policy']='no-referrer'
     headers['Content-Security-Policy']="default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; media-src 'self' blob:; img-src 'self' data:"
-# One read per process for the public application shell. No session data is cached.
+# Production assets are immutable. A local edit must invalidate both encodings.
 from functools import lru_cache
 import gzip
 
 STATIC={'workbench.js','workbench.css','folio.js','folio.css','account.js','account.css','favicon.png','apple-touch-icon.png','hero.png','programs.png','audit.js','studio.css','extension.js','adaptive.css','app.js','visit.js','style.css','workspace.css','enhance.js','enhance.css','echarts.min.js','promo-de.svg','promo-sg.svg','promo-uk.svg','promo-us.svg','event-open.svg','event-lecture.svg','event-lab.svg'}
 
-@lru_cache(maxsize=24)
 def asset_data(filename,compressed):
-    payload=(ROOT/'web'/filename).read_bytes()
+    path=ROOT/'web'/filename
+    if LOCAL_DEMO:
+        stat=path.stat()
+        return cached_asset(path,compressed,stat.st_mtime_ns,stat.st_size)
+    return cached_asset(path,compressed,None,None)
+
+@lru_cache(maxsize=64)
+def cached_asset(path,compressed,modified,size):
+    payload=path.read_bytes()
     if compressed:payload=gzip.compress(payload,compresslevel=6,mtime=0)
     return payload,'"'+digest(payload)+'"'
 
@@ -197,7 +204,7 @@ def session(request,response):
 def pwdhash(password,salt):
     return Scrypt(salt=salt.encode(),length=32,n=2**15,r=8,p=1).derive(password.encode()).hex()
 def public(x):
-    return {k:v for k,v in x.items() if k not in ('raw','object','note','phone','email','hash','salt','userpass','checksum','subject','factor','epoch','lastStep')}
+    return {k:v for k,v in x.items() if k not in ('raw','object','note','phone','email','hash','salt','avatar','userpass','checksum','subject','factor','epoch','lastStep')}
 def settings(c,u,r,op,d):
     allowed(r,{'admin'})
     if op=='account':
@@ -279,10 +286,11 @@ def assessment_page(c,u,r,page,batch,size=20):
     c.execute(f"SELECT {fields} FROM {tbl(74)} WHERE {' AND '.join(where)} ORDER BY {order} LIMIT {size+1} OFFSET %s",params)
     result=c.fetchall()
     return [public(record(x)) for x in result[:size]],len(result)>size
-def query(c,u,r,view,page=1,batch='',brief=False,part='',size=0):
+def query(c,u,r,view,page=1,batch='',brief=False,part='',size=0,*,account):
     if view=='profile':
-        from backend.profile import view as my_profile
-        return my_profile(c,u,r)
+        from backend.profile import details
+        require(r!='guest','请先登录',403)
+        return details(account)
     if r=='care':
         require(view in {'base','study','help','applications'},'老师仅可访问学员工作台',403)
     def get(i,roles=(),state=None):
@@ -300,6 +308,7 @@ def query(c,u,r,view,page=1,batch='',brief=False,part='',size=0):
         docs=[p for p in map(record,c.fetchall()) if not p.get('until') or p['until']>=day()]
         active=[p['country'] for p in docs if p.get('country') in TRACKS]
         info=dict(auditTag=activity_log.ticket(u),demo=LOCAL_DEMO,httpsMode=WEB,trial=env('DB_PORT')=='23965' and not LOCAL_DEMO,user=u if r!='guest' else '',role=r,label=ROLES[r],projects=docs,countries=list(CORE)+[k for k in TRACKS if k in active],day=day(),asr=bool(env('ASR')),tts=bool(env('TTS')),tasks=get(25,state='待办'),notices=get(31),alerts=get(20,BOSS) if r in CARE else [],cases=get(75) if r in EMP-LEADS else [])
+        if account:info['avatar']=account.get('avatar','')
         if r=='care':
             info.update(projects=[],countries=[],cases=[])
         if r=='admin':
@@ -307,8 +316,17 @@ def query(c,u,r,view,page=1,batch='',brief=False,part='',size=0):
             info['waiting']=c.fetchone()['n']
         if r=='student':info['checkin']=checkin.status(c,u)
         if r in CARE:
-            info['pending']={'待审批':sum(1 for x in rows(c,17,state='待审批',limit=None) if r in BOSS or x.get('teacher','care')==u),
-                             '待处理反馈':sum(x['state'] in ('待处理','重新打开') for x in assigned(c,u,r,rows(c,21,limit=None)))}
+            if r in BOSS:
+                # Count in the database instead of decoding every complaint and leave form.
+                c.execute(f'''SELECT
+                    (SELECT COUNT(*) FROM {tbl(17)} WHERE state=%s) AS leave_n,
+                    (SELECT COUNT(*) FROM {tbl(21)} WHERE state IN (%s,%s)) AS feedback_n''',
+                    ('待审批','待处理','重新打开'))
+                counts=c.fetchone()
+                info['pending']={'待审批':counts['leave_n'],'待处理反馈':counts['feedback_n']}
+            else:
+                info['pending']={'待审批':sum(1 for x in rows(c,17,state='待审批',limit=None) if x.get('teacher','care')==u),
+                                 '待处理反馈':sum(x['state'] in ('待处理','重新打开') for x in assigned(c,u,r,rows(c,21,limit=None)))}
         if r in LEADS:info['cases']=[x for x in get(75,BOSS) if x['title'] in ('要求人工','连续未解决')]
         return info
     if view=='events':return dict(events=rows(c,13,state='开放'),bookings=get(14,LEADS))
@@ -363,6 +381,16 @@ def query(c,u,r,view,page=1,batch='',brief=False,part='',size=0):
         allowed(r,BOSS)
         return dict(activity=activity_log.recent(),audit=[public(x) for x in rows(c,35,limit=100) if x['state']!='已归档'],health=readiness())
     raise HTTPException(404,'未知模块')
+@app.get('/my-avatar/{token}')
+def my_avatar(token:str,request:Request,response:Response):
+    u,sid=session(request,response)
+    with transaction(readonly=True) as c:
+        account=identity.session_account(c,u,sid)
+        require(account,'请先登录',403)
+        require(account.get('avatar')==token,'头像不可用',404)
+        image=getfile(avatar.key(token))
+    return Response(image,media_type='image/jpeg')
+
 @app.get('/school-image/{rid}')
 def school_image(rid:str,request:Request,response:Response):
     require(re.fullmatch('[a-f0-9]{24}',rid),'图片不可用',404)
@@ -377,7 +405,9 @@ def read(view:str,request:Request,response:Response,page:int=1,batch:str='',brie
     require(1<=page<=1000000,'页码超出范围')
     u,sid=session(request,response)
     with transaction(readonly=view in ('reports','events','offers','leads','assess','base')) as c:
-        data=query(c,u,identity.validate(c,u,sid),view,page,batch,brief,part,size)
+        account=identity.session_account(c,u,sid)
+        role=account['role'] if account else 'guest'
+        data=query(c,u,role,view,page,batch,brief,part,size,account=account)
     response.body=json.dumps(data,ensure_ascii=False,allow_nan=False,separators=(',',':'),
                              default=lambda x:x.isoformat()).encode()
     response.status_code=200
@@ -530,7 +560,7 @@ def submit(op:str,d:dict,request:Request,response:Response):
         require(isinstance(value,(str,int,float,bool)) or value is None,'不接受嵌套字段')
         if key in ('id','name','text','base64','channel','phone','detail','alias','interest','title','status','role','kind','student'):
             require(isinstance(value,str),'字段需为文本 · '+key)
-    with transaction() as c:
+    with avatar.pending() as files,transaction() as c:
         if WEB and op in ('material_pack',):raise HTTPException(403,'外部环境禁止导入演示包')
         if op=='demo_login':raise HTTPException(403,'请使用账号和密码登录')
         if op=='sms_send':
@@ -566,7 +596,11 @@ def submit(op:str,d:dict,request:Request,response:Response):
         if rid:
             require(re.fullmatch('[a-z0-9-]{10,50}',rid),'请求编号异常')
             put(c,35,activity_log.alias(u),'受理',dict(action=op if op in activity_log.ACTIONS else 'other',target=activity_log.alias(d.get('id',''))),'req:'+activity_log.alias(sid+':'+rid))
-        result=action(c,u,role,op,d,sid)
+        if op in ('avatar_save','avatar_remove'):
+            from backend.profile import update
+            result=update(c,u,role,op,d,sid,files)
+        else:
+            result=action(c,u,role,op,d,sid)
         if op=='password_change':
             cache.delete('auth:'+sid,'ctx:'+sid,'epoch:'+sid,'pending:'+sid)
             response.delete_cookie(COOKIE,httponly=True,samesite='strict',secure=WEB or env('HTTPS')=='1')

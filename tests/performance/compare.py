@@ -2,11 +2,10 @@
 from datetime import datetime,timedelta,timezone
 import http.client
 import json
-import math
 from pathlib import Path
 import shutil
 import socket
-import statistics
+from tests.performance.metrics import speedup,summarize
 import subprocess
 import sys
 import tempfile
@@ -35,7 +34,7 @@ def launch(tree,folder):
         port=s.getsockname()[1]
     module='import demo.__main__ as demo' if new else 'from backend import demo'
     code=module+f";demo.configure();import uvicorn;uvicorn.run('backend.server:app',host='127.0.0.1',port={port},access_log=False)"
-    p=subprocess.Popen([sys.executable,'-B','-c',code],cwd=folder)
+    p=subprocess.Popen([sys.executable,'-B','-c',code],cwd=folder,stdout=sys.stderr)
     connection=http.client.HTTPConnection('127.0.0.1',port,timeout=15)
     headers={'X-MX':'1','Content-Type':'application/json'}
     def hit(path,body=None):
@@ -53,6 +52,9 @@ def launch(tree,folder):
             if path=='/api/chat':assert result['answer']
             if path=='/api/report':assert result['sections']
             result.pop('auditTag',None)
+            # Old demo has no avatar field. Both fixtures must start with no photo.
+            if path=='/api/base' and result.pop('avatar','')!='':
+                raise ValueError('non-empty avatar in performance fixture')
             shape={key:len(value) if isinstance(value,list) else type(value).__name__ for key,value in result.items()}
             if 'part=' in path and shape[path.split('part=')[1].split('&')[0]]!=50:raise ValueError(shape)
         else:shape=len(data) if path!='/' else b'<html' in data
@@ -83,8 +85,12 @@ def compare(old):
         pair=[stack.enter_context(launch(tree,Path(scratch)/str(i))) for i,tree in enumerate((old,ROOT))]
         for client in pair:client('/api/login')
         output={}
-        for path in CASES:
-            print('Timing',path,file=sys.stderr,flush=True)
+        # Revisit the summary after both clients have generated at least 20 reports.
+        # Keep the original 12 timings separately for historical comparisons.
+        for label in [*CASES,'reports_with_history']:
+            populated=label=='reports_with_history'
+            path='/api/reports?brief=true' if populated else label
+            print('Timing',label,file=sys.stderr,flush=True)
             values=[[],[]]
             for iteration in range(35):
                 if path in POST and iteration%10==0:
@@ -94,8 +100,13 @@ def compare(old):
                     elapsed,summary=pair[index](path,POST.get(path))
                     shape.append(summary)
                     if iteration>=5:values[index].append(elapsed)
-                if shape[0]!=shape[1]:raise ValueError((path,shape))
-            output[path]=[dict(median=round(statistics.median(v),4),p95=round(sorted(v)[math.ceil(.95*len(v))-1],4)) for v in values]
+                if shape[0]!=shape[1]:raise ValueError((label,shape))
+                if populated and (shape[0]['history']!=20 or shape[0]['reports']!=1):
+                    raise ValueError('expected 20 history rows and one full report')
+            stats=[summarize(v) for v in values]
+            output[label]=[dict(median=round(s['median_ms'],4),p95=round(s['p95_ms'],4)) for s in stats]
+            ratios=speedup(*values)
+            print('Speedup',label,'median %.3fx p95 %.3fx'%(ratios['median_ms'],ratios['p95_ms']),file=sys.stderr)
         print(json.dumps(output,indent=2))
 
 if __name__=='__main__':

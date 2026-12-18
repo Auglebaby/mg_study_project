@@ -25,15 +25,10 @@ def details(x):
     return dict(account=x['owner'],title=x['title'],role=ROLES[x['role']],
                 team=x.get('team',''),teacher=x.get('teacher',''),
                 phone=mask(x.get('phone') or ''),email=mask_email(x.get('email') or ''),
-                version=version(x),mfa=bool(identity.factor(x)))
+                version=version(x),mfa=bool(identity.factor(x)),avatar=x.get('avatar',''))
 
 
-def view(c,u,r):
-    require(r!='guest','请先登录',403)
-    return details(fetch(c,2,ref=u))
-
-
-def update(c,u,r,op,d,sid):
+def update(c,u,r,op,d,sid,files=None):
     require(r!='guest','请先登录',403)
     x=fetch(c,2,ref=u,lock=True)
     identity.check_session(x,sid)
@@ -41,7 +36,10 @@ def update(c,u,r,op,d,sid):
     require(d['version']==version(x),'资料有更新，请重新打开个人中心',409)
     if op=='password_change':
         return change_password(c,u,x,d)
-    if op=='phone_change':
+    if op in ('avatar_save','avatar_remove'):
+        from backend.avatar import replace
+        changes={'avatar':replace(x,op,d,files)}
+    elif op=='phone_change':
         require(set(d)=={'version','phone','code'},'请核对手机号和验证码')
         phone=field(d,'phone',11)
         sms.verify(phone,'profile',field(d,'code',6),owner=identity.sms_owner(x))

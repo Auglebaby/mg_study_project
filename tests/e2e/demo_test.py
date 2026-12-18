@@ -259,6 +259,31 @@ def run_copy():
             demo.seed_samples()
             self.assertEqual(len(verify.client('school')('orders')['orders']),1)
 
+        def test_updated_assets_reload(self):
+            import gzip
+            file=ROOT/'web'/'app.js'
+            original=file.read_bytes()
+            def request(encoding,tag=''):
+                url='http://127.0.0.1:18780/assets/app.js'
+                req=urllib.request.Request(url,headers={'Accept-Encoding':encoding,'If-None-Match':tag})
+                with urllib.request.urlopen(req,timeout=5) as r:
+                    data=r.read()
+                    if encoding=='gzip':data=gzip.decompress(data)
+                    return r.headers['ETag'],data
+            tags={enc:request(enc)[0] for enc in ('identity','gzip')}
+            try:
+                changed=original+b'\n// test updated assets\n'
+                file.write_bytes(changed)
+                for enc,tag in tags.items():
+                    next_tag,data=request(enc,tag)
+                    self.assertNotEqual(next_tag,tag)
+                    self.assertEqual(data,changed)
+                    with self.assertRaises(urllib.error.HTTPError) as hit:
+                        request(enc,next_tag)
+                    self.assertEqual(hit.exception.code,304)
+            finally:
+                file.write_bytes(original)
+            self.assertEqual(request('identity')[1],original)
         def test_cache(self):
             now=[0];cache=LocalCache(lambda:now[0])
             cache.setex('a',5,'first')

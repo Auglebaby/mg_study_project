@@ -26,13 +26,67 @@ let flash
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(flash);flash=setTimeout(()=>$('#toast').classList.remove('show'),3600)}
 modal.addEventListener('close',()=>{if(!modal.open&&modal.querySelector('.self-panel'))modal.replaceChildren()})
 function pop(title,html){modal.innerHTML=btn('关闭','close','','close')+'<h2>'+E(title)+'</h2>'+html;updatePoster(modal.querySelector('select[name=image]'));if(!modal.open)modal.showModal()}
+// Keep the actual form (including the selected File) only in this tab.
+let pausedOffer=null
+function pauseOffer(){
+ if(pausedOffer||!modal.open||!modal.querySelector('form[data-op=offer_create]'))return
+ const content=document.createDocumentFragment()
+ const top=modal.scrollTop
+ while(modal.firstChild)content.append(modal.firstChild)
+ pausedOffer={content,top,account:B.user,role:B.role}
+ entry('login',B.user)
+ modal.querySelector('h2').textContent='重新登录，继续录入'
+ modal.querySelector('.entry>p').textContent='登录已过期。院校资料和图片暂存在当前页面，请用原账号登录。刷新或离开页面会丢失本次填写。'
+ modal.querySelector('.entrySwitch').remove()
+ modal.querySelector('.close').textContent='放弃'
+ modal.querySelector('[name=name]').readOnly=true
+ modal.querySelector('.primary').textContent='登录并恢复表单'
+ modal.querySelector('[name=password]').focus()
+ modal.scrollTop=0
+}
+function abandonOffer(){
+ if(!busy&&confirm('放弃本次院校录入并返回首页？未提交的内容将丢失。')){
+  pausedOffer=null
+  location.replace(location.pathname)
+ }
+}
+modal.addEventListener('cancel',e=>{
+ if(pausedOffer){e.preventDefault();abandonOffer()}
+})
+async function resumeOffer(){
+ const base=await api('base')
+ if(base.user!==pausedOffer.account||base.role!==pausedOffer.role){
+  pausedOffer=null
+  location.replace(location.pathname)
+  return
+ }
+ B=base
+ header()
+ const {content,top}=pausedOffer
+ pausedOffer=null
+ modal.replaceChildren(content)
+ modal.querySelector('.error')?.remove()
+ const form=modal.querySelector('form')
+ form.insertAdjacentHTML('beforeend','<p class="self-note" role="status">院校资料已恢复，请核对后再次提交。</p>')
+ modal.scrollTop=top
+ form.querySelector('.primary').focus({preventScroll:true})
+}
 async function api(path,body){
  if(['login','logout'].includes(path))activity.flush()
  const res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json','X-MX':'1','X-Request-Id':requestID()},body:JSON.stringify(body)}:{}).catch(err=>{activity.queue('failure','network');throw err})
  const x=await res.json()
  if(res.ok&&path==='base')activity.bind(x.auditTag)
  if(res.headers.get('X-Audit-Status'))$('#audit-state').hidden=false
- if(res.status===401&&B.user&&/会话已过期|账号或权限已变化/.test(x.detail)){location.replace(location.pathname);throw Error('请重新登录')}if(!res.ok)throw Error(typeof x.detail==='string'?x.detail:'请检查输入或服务状态')
+ if(!res.ok){
+  const expired=res.status===401&&B.user&&/会话已过期|账号或权限已变化/.test(x.detail)
+  if(expired&&!pausedOffer&&!(modal.open&&modal.querySelector('form[data-op=offer_create]'))){
+   location.replace(location.pathname)
+   throw Error('请重新登录')
+  }
+  const err=Error(typeof x.detail==='string'?x.detail:'请检查输入或服务状态')
+  err.status=res.status
+  throw err
+ }
  return x
 }
 function pages(){
@@ -76,7 +130,7 @@ function header(){
   return items?'<span class="nav-group">'+title+'</span>'+items:''
  }).join(''):active.map(link).join('')
  const oldNav=$('nav'),offset=oldNav?.scrollTop||0
- $('header').innerHTML=`<div class="bar"><button class="brand" data-act="go" data-id="${active[0]}">${logo}<strong>镁学服务</strong></button><nav aria-label="主导航" id="site-nav">${nav}</nav><div class="access">${guest()?btn('注册','register','','plain')+btn('登录','login','','primary'):bellHtml+'<button type="button" data-act="profile" class="minor profile-launch" aria-label="个人中心" aria-haspopup="dialog"><span class="profile-full">个人中心</span><span class="profile-short">我的</span></button>'+btn('退出','logout','','minor','aria-label="退出登录"')}${btn('菜单','menu','','menu','aria-expanded="false" aria-controls="site-nav"')}</div></div>`
+ $('header').innerHTML=`<div class="bar"><button class="brand" data-act="go" data-id="${active[0]}">${logo}<strong>镁学服务</strong></button><nav aria-label="主导航" id="site-nav">${nav}</nav><div class="access">${guest()?btn('注册','register','','plain')+btn('登录','login','','primary'):bellHtml+accountAccess()}${btn('菜单','menu','','menu','aria-expanded="false" aria-controls="site-nav"')}</div></div>`
  document.body.classList.toggle('desk',emp())
  $('nav').scrollTop=offset
  if(B.demo)$('footer span:last-child').textContent='本机服务 · 仅使用虚构资料 · 数据保存在本机';if(B.trial)$('footer span:last-child').textContent='临时测试库 · 仅限虚构资料 · 停止数据库后数据不保留'
@@ -307,7 +361,43 @@ async function submit(op,d={}){
    draft=''
   }
   if(op==='intake')d.brief=true
-  const res=await api(op,d)
+  if(op==='offer_create'){
+   const form=modal.querySelector('form[data-op=offer_create]')
+   try{
+    const owner=await api('profile')
+    if(!form?.isConnected||!modal.open)return
+    if(owner.account!==B.user||owner.role!==B.label){location.replace(location.pathname);return}
+   }catch(err){
+    if(err.status!==401&&err.status!==403)throw err
+    pauseOffer()
+    return
+   }
+  }
+  if(op==='login'&&pausedOffer)d.name=pausedOffer.account
+  let res
+  try{res=await api(op,d)}
+  catch(err){
+   if(op==='offer_create'&&err.status===401){pauseOffer();return}
+   throw err
+  }
+  if(op==='login'&&pausedOffer){
+   modal.querySelector('[name=password]').value=''
+   modal.querySelector('[name=otp]').value=''
+   await resumeOffer()
+   return
+  }
+  if(op==='offer_create'){
+   modal.close()
+   offerFilter=''
+   offerPage=1
+   try{
+    await render('offers',false)
+    toast('院校版本已提交，等待另一位主管或管理员复核')
+   }catch{
+    pop('已提交，待复核','<p>院校版本已保存，列表暂时无法刷新。请稍后查看版本记录，无需重复提交。</p>')
+   }
+   return
+  }
   if(op==='shortcut_start'){
    if(modal.open&&modal.querySelector('.pair-setup')){
     pop('临时中转已开启',pairingDetails(res)+shortcutHelp()+btn('已保存配对码','close','','primary'))
@@ -376,6 +466,11 @@ function error(e){
 document.addEventListener('submit',async e=>{
  e.preventDefault()
  const f=e.target,op=f.dataset.op,d=Object.fromEntries(new FormData(f))
+ if(op==='offer_create'){
+  if(f.dataset.sending||busy)return
+  f.dataset.sending='1'
+  f.querySelector('.primary').disabled=true
+ }
  try{
   if(op==='account'&&d.role==='student'&&!d.teacher)throw Error('请为学员指定辅导老师')
   if(op==='register'){
@@ -401,8 +496,15 @@ document.addEventListener('submit',async e=>{
    delete d.file
   }
   if(f.closest('.self-panel'))profilePayload(f,d)
+  if(op==='offer_create'&&(!modal.open||!f.isConnected))return
   await submit(op,d)
  }catch(err){error(err)}
+ finally{
+  if(op==='offer_create'){
+   delete f.dataset.sending
+   f.querySelector('.primary').disabled=false
+  }
+ }
 })
 async function speechFile(raw){
  if(!B.demo)return raw
@@ -432,7 +534,7 @@ async function mic(t){
 }
 document.addEventListener('click',async e=>{
  const t=e.target.closest('button[data-act],.notify-item[data-act]');if(!t||busy)return
- let {act:a,id}=t.dataset
+ let {act:a,id=''}=t.dataset
  try{
   if(a==='offer-filter'||a==='offer-page'){
   if(a==='offer-filter'){offerFilter=id;offerPage=1}else offerPage=Number(id)
@@ -440,11 +542,13 @@ document.addEventListener('click',async e=>{
    document.querySelector('[data-act=offer-filter][aria-pressed=true]')?.focus({preventScroll:true})
    return
   }
-  if(['profile','profile-edit','profile-phone','profile-password'].includes(a)){await openProfile(a,t);return}
+  if(a.startsWith('avatar-'))return
+  if(['profile','profile-avatar','profile-edit','profile-phone','profile-password'].includes(a)){await openProfile(a,t);return}
   if(a==='login'||a==='register'){entry(a);return}
   if(a==='assign'||a==='reject'){assignAccount(id,a==='reject');return}
   if(knowledgeDialogs(a))return
   if(a==='menu'){$('.menu').setAttribute('aria-expanded',$('nav').classList.toggle('open'));return}
+  if(a==='close'&&pausedOffer){abandonOffer();return}
   if(a==='close'||a==='decline'){modal.close();if(a==='decline')rememberFlag('declined');return}
   if(a==='go'||a==='open-draft'){
    if(id==='review'||id==='relay'){adminTab=id;id='admin'}
@@ -532,9 +636,12 @@ async function poll(){
  if(!B.role||busy||document.hidden||modal.open)return
  try{
   const user=B.user,base=await api('base');if(busy||user!==B.user)return
+  if(modal.open)return
   if(base.user!==user){location.reload();return}
   const changed=B.notices[0]?.rid!==base.notices[0]?.rid||B.waiting!==base.waiting||B.tasks.length!==base.tasks.length||B.notices.filter(x=>x.state==='未读').length!==base.notices.filter(x=>x.state==='未读').length
+  const avatarChanged=B.avatar!==base.avatar
   B=base
+  if(avatarChanged&&!changed)header()
   urgentAlert()
   if(changed){header();if(view==='inbox'&&!$('form :focus'))await render('inbox',false);else toast('有新消息，请查看待办')}
  }catch{}

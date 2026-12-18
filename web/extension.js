@@ -102,6 +102,11 @@ async function more65(a,id){
  case 'offer_create':{
   const source=D.offers.find(p=>p.rid===id)
   show(source?'更新院校图片 · 提交新版本':'院校与入学季',input('country','国家',D.countries)+input('school','院校')+'<label>院校图片（选填，JPG、PNG 或 WebP，最大 3 MB）<input type="file" name="picture" accept="image/jpeg,image/png,image/webp"><img class="poster-preview" hidden alt="院校照片预览"></label>'+input('major','专业')+input('term','入学季')+input('backgrounds','学历要求，多项用逗号分隔')+input('materials','申请材料，多项用逗号分隔')+input('currency','三位币种代码','text','CNY')+input('fees','分项费用，每行一项，例如 学费：1200.00','area')+input('source','本版材料、费用与条件的共同来源')+input('until','有效至','date',B.day),'')
+  if(!source){
+   const form=modal.querySelector('form')
+   form.insertAdjacentHTML('afterbegin','<p class="muted">提交后进入版本记录，需另一位主管或管理员复核后上架。</p>')
+   form.querySelector('.primary').textContent='提交复核'
+  }
   if(source){
    const fields=modal.querySelector('form').elements
    for(const key of ['country','school','major','term','backgrounds','materials','currency','source','until','fees']){

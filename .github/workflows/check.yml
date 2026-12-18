@@ -23,6 +23,10 @@ jobs:
           node-version: "22"
       - name: Frontend checks
         run: |
+          node --check web/workbench.js
+          node --check web/enhance.js
+          node --check tests/e2e/access.cjs
+          node --check tests/e2e/profile.cjs
           node --check web/audit.js
           node --check web/app.js
           node --check web/account.js
@@ -46,7 +50,7 @@ jobs:
         run: |
           docker compose --env-file .env.trial -f deploy/compose.yaml -f deploy/production.yaml config -q
           docker build -t mx-service:verified .
-          docker run --rm --network none mx-service:verified python -B -c "import os,pathlib,backend.server,ops.serve_https; assert os.getuid()==10001 and not any(pathlib.Path(p).exists() for p in ('demo','tests','docs','local/private','.env','ops/init_env.py'))"
+          docker run --rm --network none mx-service:verified python -B -c "import os,pathlib,backend.server,ops.serve_https; assert all((pathlib.Path('web')/name).is_file() for name in backend.server.STATIC | {'index.html'}); assert os.getuid()==10001 and not any(pathlib.Path(p).exists() for p in ('demo','tests','docs','local/private','.env','ops/init_env.py'))"
       - name: Exercise disposable services
         run: |
           docker compose --env-file .env.trial -f deploy/qa-compose.yaml up -d

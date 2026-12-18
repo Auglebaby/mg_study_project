@@ -9,6 +9,17 @@ assert.equal(process.env.MX_DEMO_TEST,'1')
 const name='join_'+crypto.randomBytes(5).toString('hex')
 const password='Aa2'+crypto.randomBytes(15).toString('hex')
 const pending=()=>Object.keys(localStorage).filter(k=>k.startsWith('mx.audit.2.')).length
+async function assertFormRestored(form,values,picture){
+ for(const [name,expected] of Object.entries(values)){
+  const actual=await form.locator('[name="'+name+'"]').inputValue()
+  assert.ok(actual===expected,'lost field: '+name)
+ }
+ const photo=await form.locator('[name=picture]').evaluate(async el=>{
+  const file=el.files[0]
+  return file&&[file.size,await base64(file)]
+ })
+ assert.ok(photo&&photo[0]===Buffer.from(picture,'base64').length&&photo[1]===picture,'lost picture')
+}
 async function run(){
  const browser=await chromium.launch({channel:'msedge',headless:true})
  const errors=[]
@@ -125,6 +136,49 @@ async function run(){
   const fields={school:'测试大学',country:'德国',term:'2030 春',major:'音乐',fees:'课程费：300',backgrounds:'高中',materials:'成绩单',source:'校务公开',currency:'CNY',until:'2030-01-01',picture}
   await call(staff,'offer_create',{...fields,picture:'YmFk'},422)
   const rid=(await call(staff,'offer_create',fields)).id
+  {
+  // Lose the session after filling all the fields. Only an explicit resubmit may write.
+  await staff.locator('nav [data-id=offers]').click()
+  await staff.locator('[data-act=offer_create][data-id=""]').click()
+  const draft=staff.locator('dialog form[data-op=offer_create]')
+  const {picture:photoData,...values}={...fields,school:'断线回归大学'}
+  for(const [name,value] of Object.entries(values)){
+   const el=draft.locator('[name='+name+']')
+   if(name==='country')await el.selectOption(value)
+   else await el.fill(value)
+  }
+  await draft.locator('[name=picture]').setInputFiles('web/apple-touch-icon.png')
+  await draft.locator('.poster-preview').waitFor()
+  const writes=[]
+  staff.on('response',res=>{if(res.url().endsWith('/api/offer_create'))writes.push(res.status())})
+  await staff.context().clearCookies()
+  await draft.locator('.primary').click()
+  const resume=staff.locator('dialog[open] form[data-op=login]')
+  await Promise.race([resume.waitFor(),staff.locator('header [data-act=login]').waitFor()])
+  assert.ok(await resume.isVisible(),'expired session discarded school form, HTTP '+writes.join(','))
+  assert.equal(await resume.locator('[name=name]').inputValue(),'staff')
+  assert.ok(await resume.locator('[name=name]').evaluate(el=>el.readOnly))
+  await staff.setViewportSize({width:320,height:650})
+  await resume.locator('[name=password]').fill('InvalidPassword807')
+  await resume.locator('.primary').click()
+  await staff.locator('dialog .error').waitFor()
+  await resume.locator('[name=password]').fill(config.MX_STAFF_PASS)
+  await resume.locator('.primary').click()
+  await draft.waitFor()
+  await assertFormRestored(draft,values,photoData)
+  assert.equal(writes.filter(x=>x===200).length,0)
+  const saved=staff.waitForResponse('**/api/offer_create')
+  await draft.locator('.primary').click()
+  const savedResult=await saved
+  assert.equal(savedResult.status(),200)
+  await staff.locator('body:not(.busy) dialog:not([open])').waitFor({state:'attached'})
+  const records=(await call(staff,'offers')).records.filter(x=>x.school===values.school)
+  assert.equal(records.length,1)
+  assert.equal(records[0].state,'待复核')
+  assert.ok(records[0].photo)
+  assert.equal(writes.filter(x=>x===200).length,1)
+  console.log('PASS new school after session expiry, one submission with original photo')
+  }
   const photo=async (key,expected)=>{
    const img=await guest.request.get(root+'school-image/'+key)
    assert.equal(img.status(),expected)
@@ -137,6 +191,15 @@ async function run(){
   await admin.locator('[data-act=offer_create][data-id="'+rid+'"]').click()
   await admin.locator('dialog [name=picture]').setInputFiles('web/apple-touch-icon.png')
   await admin.locator('.poster-preview').waitFor()
+  // Session can expire between the account check and the actual POST.
+  await admin.route('**/api/offer_create',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({detail:'会话已过期，请刷新'})}),{times:1})
+  await admin.locator('dialog form .primary').click()
+  const auth=admin.locator('dialog form[data-op=login]')
+  await auth.locator('[name=password]').fill(config.MX_ADMIN_PASS)
+  await auth.locator('.primary').click()
+  const retained=admin.locator('dialog form[data-op=offer_create]')
+  await retained.waitFor()
+  await assertFormRestored(retained,{original:rid,school:fields.school},picture)
   const req=admin.waitForResponse('**/api/offer_create')
   await admin.locator('dialog form .primary').click()
   const result=await req
@@ -158,7 +221,7 @@ async function run(){
   await admin.locator('body:not(.busy) .inbox-brief').waitFor()
   if(process.env.MX_SHOTS)await admin.screenshot({path:path.join(process.env.MX_SHOTS,'admin.jpg')})
   await admin.locator('header [data-act=logout]').click()
-  await admin.locator('dialog form .primary').click()
+  await admin.locator('dialog[open] form[data-op=logout] .primary').click()
   await admin.locator('header [data-act=login]').waitFor()
   assert.equal((await call(admin,'base')).role,'guest')
   assert.deepEqual(errors,[])

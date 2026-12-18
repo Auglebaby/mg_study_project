@@ -7,6 +7,6 @@ RUN mkdir /app/local && chown 10001:10001 /app/local
 COPY backend/*.py backend/
 COPY database/__init__.py database/query_plan.py database/schema.sql database/
 COPY ops/__init__.py ops/serve_https.py ops/regression.py ops/
-COPY web/*.js web/*.css web/*.html web/*.png web/
+COPY web/*.js web/*.css web/*.html web/*.png web/*.svg web/
 USER 10001:10001
 CMD ["python","-B","-m","ops.serve_https"]

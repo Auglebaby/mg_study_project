@@ -51,10 +51,15 @@ def check_session(x,sid):
         raise HTTPException(401,'账号或权限已变化，请重新登录')
     return x['role']
 
-def validate(c,u,sid):
-    if u.startswith('visitor-'):return 'guest'
+def session_account(c,u,sid):
+    if u.startswith('visitor-'):return None
     x=fetch(c,2,ref=u)
-    return check_session(x,sid)
+    check_session(x,sid)
+    return x
+
+def validate(c,u,sid):
+    account=session_account(c,u,sid)
+    return account['role'] if account else 'guest'
 
 def live(c,u):
     me=fetch(c,2,ref=u)
