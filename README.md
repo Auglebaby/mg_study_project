@@ -15,10 +15,12 @@
 ```powershell
 git clone https://github.com/Auglebaby/mg_study_project.git
 cd mg_study_project
-.\demo.cmd
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -B -m backend.demo
 ```
 
-脚本首次运行时会创建 `.venv` 并联网安装依赖。浏览器会自动打开 [本机演示首页](http://127.0.0.1:18786/)。演示无需 Docker、模型密钥或微信账号。按 `Ctrl+C` 停止服务，重启后保留本机数据。
+首次安装依赖需要联网。以后只需在项目根目录执行最后一行。浏览器会自动打开 [本机演示首页](http://127.0.0.1:18786/)。演示无需 Docker、模型密钥或微信账号。按 `Ctrl+C` 停止服务，重启后保留本机数据。
 
 > [!IMPORTANT]
 > 演示版允许直接切换身份，使用本机模拟服务和示例数据。请勿上传真实简历、填写真实联系方式或将演示端口暴露到公网。微信助手为同源 H5 体验入口，消息只在站内展示。
@@ -101,44 +103,56 @@ mg_study_project/
 ├── tests/                单元测试、HTTP 联调、Edge 回归与恢复演练
 ├── docs/                 使用说明、示例文件、验收记录和页面截图
 ├── .github/workflows/    持续集成检查
-├── requirements.txt      Python 依赖版本
-├── demo.cmd              本机演示
-├── start.cmd             私有服务启动，配套 stop.cmd
-└── trial.cmd             临时测试栈启动，配套 stop-trial.cmd
+└── requirements.txt      Python 依赖版本
 ```
 
 ## 部署与运行
 
 以下命令均从仓库根目录执行。GitHub 源码不包含离线发行包中的 `runtime/`、本地配置或运行数据库。
 
-| 模式 | Windows 启动命令 | 页面地址 | 数据与依赖 |
-| --- | --- | --- | --- |
-| 本机演示 | `.\demo.cmd` | [18786](http://127.0.0.1:18786/) | SQLite、本机缓存与模拟网关，数据保存在 `local/demo/` |
-| 私有部署 | `.\start.cmd` | [18783](http://127.0.0.1:18783/) | Docker Compose，MySQL 使用持久卷，配置保存在 `.env` |
-| 临时联调 | `.\trial.cmd` | [18779](http://127.0.0.1:18779/) | 独立的 `.env.trial`，MySQL 使用内存文件系统，仅限合成数据 |
+| 模式 | 页面地址 | 数据与依赖 |
+| --- | --- | --- |
+| 本机演示 | [18786](http://127.0.0.1:18786/) | SQLite、本机缓存与模拟网关，数据保存在 `local/demo/` |
+| 私有部署 | [18783](http://127.0.0.1:18783/) | Docker Compose，MySQL 使用持久卷，配置保存在 `.env` |
+| 临时联调 | [18779](http://127.0.0.1:18779/) | 独立的 `.env.trial`，MySQL 使用内存文件系统，仅限合成数据 |
 
-### 手动启动演示
+### 启动 MySQL 私有环境或临时测试栈
 
-如需自行管理 Python 环境，可在 Windows PowerShell 中执行以下命令。
+按[快速开始](#快速开始)创建虚拟环境并安装依赖。启动 Docker Desktop，运行 `docker compose version` 确认 Compose 可用。以下两种环境共用宿主机端口 `23962–23964`，请一次只运行一种。
+
+在新的 PowerShell 窗口中进入仓库根目录，执行以下命令。默认启动私有环境。需要临时联调时，先把第一行改为 `$trial = $true`。
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -B -m backend.demo
+$trial = $false
+if ($trial) {
+    $project = 'mxedu_v65_trial'
+    $compose = 'ops/qa-compose.yaml'
+    $env:MX_CONFIG = '.env.trial'
+    $env:MX_DB_PORT = '23965'
+} else {
+    $project = 'mxedu_v65_private'
+    $compose = 'ops/compose.yaml'
+    $env:MX_CONFIG = '.env'
+    $env:MX_DB_PORT = '23961'
+}
+if (!(Test-Path -LiteralPath $env:MX_CONFIG)) {
+    .\.venv\Scripts\python.exe -B -m ops.init_env $env:MX_CONFIG
+    if ($LASTEXITCODE) { throw '配置初始化失败' }
+}
+docker compose --project-name $project --env-file $env:MX_CONFIG -f $compose up -d
+if ($LASTEXITCODE) { throw '基础服务启动失败' }
+.\.venv\Scripts\python.exe -B -m ops.launch
 ```
 
-### 连接 MySQL 私有环境
+使用 `admin` 和对应配置文件中的 `MX_ADMIN_PASS` 登录。请妥善备份配置，不要将凭据提交到 Git。停止时先按 `Ctrl+C` 结束 Python 应用，再在同一窗口中执行以下命令。
 
-1. 安装并启动 Docker Desktop，运行 `docker compose version` 检查 Compose 是否可用。
-2. 执行 `.\start.cmd`。脚本会在首次运行时生成随机凭据，启动 MySQL 8、Redis、MinIO 和 Weaviate。Python 应用运行在宿主机上。
-3. 打开 [私有环境首页](http://127.0.0.1:18783/)，用 `admin` 和本机 `.env` 中的 `MX_ADMIN_PASS` 登录。请妥善备份配置，不要将凭据提交到 Git。
-4. 停止时先按 `Ctrl+C` 结束应用，再执行 `.\stop.cmd` 停止容器。临时栈对应 `.\stop-trial.cmd`。
-
-私有栈和临时栈的 MySQL 端口分别为 `23961` 和 `23965`，两者共用 `23962–23964` 的宿主机端口，不能同时运行。若需排查启动问题，可对照 [私有编排](ops/compose.yaml) 和 [临时编排](ops/qa-compose.yaml)。
+```powershell
+docker compose --project-name $project --env-file $env:MX_CONFIG -f $compose stop
+```
 
 ### 生产部署与启动入口
 
-**生产启动不依赖根目录的 5 个 `.cmd` 文件。** 它们是 Windows 本地使用的快捷脚本。正式部署时，运维人员需单独启动并持久化 MySQL、Redis、MinIO 和 Weaviate，再由进程管理器运行 Python 应用。
+正式部署时，运维人员需单独启动并持久化 MySQL、Redis、MinIO 和 Weaviate，再由进程管理器运行 Python 应用。
 
 服务默认监听本机回环地址。正式环境还需要可信入口、HTTPS 证书、独立凭据、真实供应商接口、审核后的业务资料和经业务确认的评测阈值。请先阅读 [配置生成脚本](ops/init_env.py)、[发布检查](backend/release_gate.py) 和 [操作说明](docs/使用说明.txt)。
 

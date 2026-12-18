@@ -2,7 +2,7 @@
 Meixue is an AI-powered education platform for study abroad advising, application tracking, and student support. Its mobile-friendly workspace helps students explore programs and stay connected with advisors.
 
 启动
-解压到可写目录，双击根目录 demo.cmd，访问 http://127.0.0.1:18786/ 。离线版内置 Windows x64 运行时，源码版需 Python 3.10 / 3.11 和 requirements.txt 中的依赖。关闭服务用 Ctrl+C。不要输入真实个人资料。演示身份切换、预填资料和时间模拟仅限本地演示。
+在项目根目录打开 PowerShell。源码版按 README.md 的快速开始步骤安装依赖，执行 .\.venv\Scripts\python.exe -B -m backend.demo。带运行时的离线版执行 .\runtime\python.exe -B -m backend.demo。启动后访问 http://127.0.0.1:18786/ 。离线版内置 Windows x64 运行时，源码版需 Python 3.10 / 3.11 和 requirements.txt 中的依赖。关闭服务用 Ctrl+C。不要输入真实个人资料。演示身份切换、预填资料和时间模拟仅限本地演示。
 本版数据独立保存。旧版继续保留，未迁移旧库或用户附件。不要将不同版本共用一个数据目录。测试用例和模拟账号不能在公网使用。
 
 体验路径
@@ -23,7 +23,7 @@ tests/　单元、HTTP、移动端、异常、负载和恢复演练。
 docs/　说明、样本、逐项验收和证据。运行中产生的 local/、runtime/ 不属于业务源码。
 
 其他运行方式
-从项目根目录执行命令。需要 MySQL 模式时安装 Docker Desktop、Python 后使用 start.cmd，访问 http://127.0.0.1:18783/ 。stop.cmd 停止基础服务。trial.cmd 使用独立的临时 MySQL 23965，页面端口 18779，stop-trial.cmd 停止。两个容器栈共用 Redis、MinIO、Weaviate 端口，不可同时开。首次生成 .env 或 .env.trial，请独立保管，禁止入库。演示使用 SQLite 和本机回环模拟服务。MySQL 不会自动载入全套演示数据。不得把示例 SQL 导入正式库。
+安装 Docker Desktop 与 Python 后，按根目录 README.md 中的「启动 MySQL 私有环境或临时测试栈」执行启动和停止命令。私有环境访问 http://127.0.0.1:18783/ ，临时联调访问 http://127.0.0.1:18779/ 。两个容器栈共用 Redis、MinIO、Weaviate 端口，不可同时开。首次生成 .env 或 .env.trial，请独立保管，禁止入库。演示使用 SQLite 和本机回环模拟服务。MySQL 不会自动载入全套演示数据。不得把示例 SQL 导入正式库。
 正式环境须配置独立的 HTTPS 源站、证书、可信入口、MX_ADMIN_TOTP、独立凭据、已审核知识和真实供应商。完整配置项见 ops/init_env.py 与 backend/release_gate.py。运行 python -B -m ops.serve_https --check 查看缺项。预生产 MX_ENV=preproduction，仅供隔离测试。生产 MX_ENV=production，检查通过后仍须验证供应商回执、账号和目标负载。未审核时保留 MX_CONTENT_APPROVED=0。禁止将演示服务映射公网。
 生产发布前先在相同候选资料库和模型配置下执行 python -B -m ops.regression。业务人员签署结果后将该批 revision 写入 MX_EVAL_APPROVED，MX_EVAL_LIMITS 采用 JSON 对象，passed、handoff、cited 为 0–100 的下限，unverified 为上限。指标不足或发布版本变化会阻止下一次正式启动。未覆盖的事实准确性和政策合规须人工复核。线上运行期间更新须按停写、回归、复核、重启的流程处理。
 
